@@ -1,0 +1,59 @@
+.resultview{position:relative;isolation:isolate;overflow-x:clip}
+.arrival-fx{position:absolute;pointer-events:none;width:1px;height:1px;z-index:-1}
+.arrival-glow,.veil-well{position:absolute;background:radial-gradient(ellipse,color-mix(in srgb,var(--fx-light) 63%,transparent),transparent 64%);pointer-events:none}
+.arrival-glow{width:460px;height:480px;left:-230px;top:-240px;animation:fade-glow 1.7s ease-out both}
+@keyframes fade-glow{0%{opacity:0;scale:.45}26%{opacity:.95}100%{opacity:0;scale:1.1}}
+.arrival-fx[data-fx-grade=N] .arrival-glow{display:none}
+.arrival-fx .halo-wheel{display:none}
+.arrival-fx:is([data-fx-grade=SSR],[data-fx-grade=UR],[data-fx-grade=SP]) .halo-wheel{display:block;position:absolute;inset:-265px;border-radius:50%;background:repeating-conic-gradient(from 19deg,transparent 0 9deg,var(--fx-ink) 10deg,transparent 11deg 24deg);mask-image:radial-gradient(circle,transparent 38%,black 68%,transparent 74%);animation:light-wheel 1.85s ease-out both}
+@keyframes light-wheel{0%{opacity:0;transform:rotate(-14deg) scale(.7)}35%{opacity:.52}100%{opacity:0;transform:rotate(11deg) scale(1.04)}}
+.fx-ring{position:absolute;border:1px solid var(--fx-light);box-shadow:0 0 4px var(--fx-ink),inset 0 0 2px var(--fx-ink);width:180px;height:180px;left:calc(50% - 90px);top:calc(50% - 90px);border-radius:50%;pointer-events:none;animation:iris-out 1.15s ease-out both}
+.fx-ring.ring-1{border-style:dashed;animation-delay:.12s}.fx-ring.ring-2{animation-delay:.22s}
+@keyframes iris-out{from{scale:.2;opacity:0}23%{opacity:.9}to{scale:2.4;opacity:0}}
+.fly-speck{position:absolute;width:5px;height:8px;background:var(--particle);filter:drop-shadow(0 0 2px var(--fx-ink));opacity:0;animation:speck-drift var(--life) cubic-bezier(.08,.62,.44,1) var(--delay) forwards;will-change:transform,opacity}
+.shape-0,.shape-4{width:11px;height:11px;clip-path:polygon(50% 0,60% 37%,100% 50%,62% 59%,50% 100%,39% 63%,0 50%,38% 40%)}
+.shape-1{width:4px;height:4px}.shape-2{width:3px;height:12px}.shape-3{width:7px;height:7px;clip-path:polygon(40% 0,100% 42%,60% 100%,0 58%)}
+@keyframes speck-drift{0%{opacity:0;transform:translate(0,0) rotate(0) scale(.3)}13%{opacity:1}73%{opacity:.9}100%{opacity:0;transform:translate(var(--travel-x),var(--travel-y)) rotate(var(--twist)) scale(var(--scale))}}
+.opening-veil{position:fixed;inset:0;z-index:12;isolation:isolate;display:grid;place-content:center;background:radial-gradient(ellipse,#ebe5de77,#31283ba8);animation:veil-in .22s ease-out both}
+.opening-veil[data-fx-grade=SSR],.opening-veil[data-fx-grade=UR],.opening-veil[data-fx-grade=SP]{background:radial-gradient(ellipse,#5e526b99,#211b31de)}
+@keyframes veil-in{from{opacity:0}to{opacity:1}}
+.veil-well{inset:0;animation:veil-light var(--duration) ease-out both}
+@keyframes veil-light{0%{opacity:0}38%{opacity:.18}84%{opacity:.78}100%{opacity:.25}}
+.opening-object{position:relative;width:auto;height:clamp(155px,36.5dvh,310px);aspect-ratio:104/150;isolation:isolate;transform:translateY(-3vh)}
+.opening-object .pouch{height:100%;width:100%;box-shadow:none}
+.wrapper-split,.lower-half,.lid-half,.foil-ghost{position:absolute;inset:0}
+.lower-half{clip-path:polygon(0 15%,12% 14%,23% 16%,36% 13%,47% 15%,62% 13%,73% 15%,85% 12%,100% 14%,100% 100%,0 100%);animation:foil-drop var(--duration) ease-in both}
+.lid-half{clip-path:polygon(0 0,100% 0,100% 14%,85% 12%,73% 15%,62% 13%,47% 15%,36% 13%,23% 16%,12% 14%,0 15%);animation:lid-peel var(--duration) cubic-bezier(.28,.68,.36,1) both}
+@keyframes lid-peel{0%,21%{transform:none}38%{transform:translate(-1%,-2%) rotate(-3deg)}75%{opacity:1;transform:translate(13%,-17%) rotate(14deg)}100%{opacity:0;transform:translate(24%,-25%) rotate(25deg)}}
+@keyframes foil-drop{0%,24%{transform:none}34%{transform:scale(.975,1.018)}55%{transform:translateY(4%) rotate(-2deg)}100%{opacity:0;transform:translateY(18%) rotate(-5deg)}}
+.rip-seam{position:absolute;top:14%;left:-2%;right:-2%;height:2px;background:var(--fx-light);box-shadow:0 0 10px var(--fx-ink),0 0 15px white;transform-origin:left;animation:zip-light var(--duration) ease-out both}
+@keyframes zip-light{0%,10%{opacity:0;scale:0 1}36%{opacity:1;scale:1 1.4}55%,100%{opacity:0}}
+.foil-ghost{inset:7% 9%;z-index:-1;border:2px solid var(--fx-light);border-radius:8px;background:repeating-linear-gradient(40deg,#fff0 0 9px,#fff4 10px,#fff0 11px 19px),linear-gradient(135deg,var(--fx-ink),#29243c 62%,var(--fx-ink));box-shadow:0 0 4px white,0 0 23px var(--fx-ink);animation:ghost-lift var(--duration) ease-in-out both}
+.foil-ghost:before{content:'✧';position:absolute;inset:9px;border:1px solid var(--fx-light);display:grid;place-items:center;font:56px Georgia;color:var(--fx-light)}
+@keyframes ghost-lift{0%,31%{opacity:0;transform:translateY(7%)}60%{opacity:1}81%{opacity:1;transform:translateY(-22%) rotate(-3deg) scale(1.08)}100%{opacity:1;transform:perspective(850px) translateY(-9%) rotateY(-89deg) scale(1.16)}}
+.ribbon-seed{position:absolute;left:50%;top:14%}.ribbon-seed .fly-speck{animation-delay:calc(var(--duration)*.34 + var(--delay))}
+.opening-object .fx-ring{z-index:-2;animation-duration:var(--duration)}
+.skip-cinema{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:max(28px,env(safe-area-inset-bottom));font-size:13px;letter-spacing:.12em;border:1px solid #eee6d4a6;border-radius:22px;padding:8px 15px;background:#332d40db;color:#fff6de}
+.paper-card.drawn.tier-N{animation:paper-deal .43s cubic-bezier(.18,.7,.31,1) both}
+.paper-card.drawn.tier-R{animation:silver-deal .62s cubic-bezier(.18,.68,.32,1) both}
+.paper-card.drawn.tier-SR{animation:crystal-turn .83s cubic-bezier(.21,.78,.36,1) both}
+.paper-card.drawn.tier-SSR{animation:gilt-arrival 1.04s cubic-bezier(.2,.76,.32,1) both}
+.paper-card.drawn.tier-UR{animation:prism-arrival 1.32s cubic-bezier(.17,.7,.29,1) both}
+@keyframes paper-deal{from{opacity:.3;translate:0 18px;rotate:-2deg}to{opacity:1;translate:0 0;rotate:0deg}}
+@keyframes silver-deal{from{opacity:0;transform:perspective(700px) translateY(15px) rotateY(-71deg)}to{opacity:1}}
+@keyframes crystal-turn{0%{opacity:0;transform:perspective(750px) rotateY(125deg) scale(.87)}44%{opacity:1;transform:perspective(750px) rotateY(-18deg) scale(1.015)}100%{transform:perspective(750px) rotateY(0)}}
+@keyframes gilt-arrival{0%{opacity:0;transform:perspective(800px) translateY(-50px) rotateX(37deg) rotateZ(-5deg) scale(.72)}56%{opacity:1;transform:perspective(800px) rotateX(-5deg) rotateZ(1deg) scale(1.025)}100%{transform:none}}
+@keyframes prism-arrival{0%{opacity:0;transform:perspective(900px) rotateY(-125deg) rotateZ(-8deg) scale(.62)}24%{opacity:.94}54%{transform:perspective(900px) rotateY(11deg) rotateZ(1.5deg) scale(1.045)}76%{transform:perspective(900px) rotateY(-3deg) scale(.99)}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){.physical-layers .foil-reflection{animation:none!important}.paper-card{transform:none!important}.opening-veil,.arrival-fx{display:none}}
+.toolbar select[data-bookseries]{max-width:38%}
+.smallart .pixel-mount,.art .pixel-mount{width:100%;height:100%;display:grid;place-items:center}
+.picture.pixel-window{isolation:isolate}
+.picture.pixel-window:after{content:'';inset:0;position:absolute;z-index:1;pointer-events:none;border-radius:inherit;box-shadow:inset 0 1px 4px #30232f41}
+.picture.pixel-window .serial{z-index:2}
+.paper-card.tier-SSR .score-btn,.paper-card.tier-UR .score-btn{background:linear-gradient(135deg,#575057,#a07b41 50%,#5e472d);background-clip:text;-webkit-text-fill-color:transparent}
+@media(max-height:605px){.resultview{justify-content:flex-start}.resultview .paper-card{min-width:min(188px,94%)}}
+
+.paper-card.drawn.tier-SP{animation:mirror-turn .93s cubic-bezier(.18,.72,.3,1) both}
+@keyframes mirror-turn{0%{opacity:.45;transform:perspective(800px) rotateY(89deg) scale(.83)}65%{opacity:1;transform:perspective(800px) rotateY(-6deg) scale(1.02)}100%{transform:perspective(800px) rotateY(0)}}
+.opening-veil[data-fx-grade=SP] .shape-3,.arrival-fx[data-fx-grade=SP] .shape-3{background:linear-gradient(45deg,#aeb1e1,#fbfbff 48%,#bbcce4 62%,#aaa4c4);width:8px;height:16px}
+.opening-veil[data-fx-grade=UR] .rip-seam{background:linear-gradient(95deg,#ffb9bf,#ffda88,#c1eacf,#a5e4f7,#cab7ed)}

@@ -1,0 +1,9 @@
+.pixel-figure{
+  display:inline-block;position:relative;width:100%;height:auto;aspect-ratio:1;
+  background-image:var(--pixel-atlas);background-size:1600% 1600%;
+  background-position:var(--pixel-x) var(--pixel-y);background-repeat:no-repeat;
+  image-rendering:pixelated;vertical-align:middle;pointer-events:none;
+}
+.pixel-scene{display:block;position:absolute;inset:0;overflow:hidden;isolation:isolate;background:var(--pixel-landscape) center/100% 100% no-repeat;image-rendering:pixelated}
+.pixel-scene .pixel-figure{position:absolute;left:41.66667%;bottom:14%;width:16.66667%;aspect-ratio:1}
+.pixel-figure.curated-thumb{background-size:350% auto;background-position:center 79%}
