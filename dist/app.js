@@ -11,11 +11,18 @@ const t=(zh,en)=>lang==='en'?en:zh;
 let player=initialState(),view='home',selected='base',busy=false,rolls=[],rollAt=0,resultOrigin='home',bookMode='all',bookPage=0,bookQuery='',grade='',marketQuery='',marketKind='全部',bookSeries='',noticeTimer,audioCtx;
 let enabled=false;
 function tell(msg){clearTimeout(noticeTimer);$('#toast').textContent=msg;noticeTimer=setTimeout(()=>$('#toast').textContent='',2500)}
-function dialog(title,body){$('#dialog-body').innerHTML='<button class="x" data-close aria-label="关闭">×</button><h2>'+text(title)+'</h2>'+body;if(!overlay.open)overlay.showModal()}
+function dialog(title,body){$('#dialog-body').innerHTML='<button class="x" data-close aria-label="关闭">×</button><h2>'+text(title)+'</h2>'+body;if(!overlay.hasAttribute('open')){if(overlay.showModal)overlay.showModal();else{overlay.classList.add('dialog-fallback');overlay.setAttribute('open','')}}}
+function closeDialog(){if(overlay.close)overlay.close();else{overlay.removeAttribute('open');overlay.dispatchEvent(new Event('close'))}}
 function errorMsg(e){dialog(t('操作未完成','Unable to finish'),'<p>'+text(e.message||t('请确认浏览器允许保存收藏。','Please allow local storage.'))+'</p>')}
-const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('nexus-cards-profile'):null;
-if(channel)channel.onmessage=async()=>{try{player=await readState();if(!busy)render()}catch{}};
-async function update(fn){const result=await change(fn);player=result.state;channel?.postMessage('sync');return result.value}
+let channel=null;
+try{if(typeof BroadcastChannel==='function')channel=new BroadcastChannel('nexus-cards-profile')}catch{}
+if(channel)channel.onmessage=async()=>{if(!enabled||temporaryProfile)return;try{player=await readState();if(!busy)render()}catch{}};
+async function update(fn){
+ await playerReady;
+ const result=await change(fn);player=result.state;
+ if(!temporaryProfile){try{channel?.postMessage('sync')}catch{}}
+ return result.value;
+}
 function nameOf(k){
  if(k==='base')return t('次元基础包','Basic Pack');
  if(k.startsWith('ip:'))return k.slice(3);
@@ -61,7 +68,8 @@ function playTone(rank){
  }
 }
 async function openPacks(n){
- if(busy||!enabled)return;
+ if(!enabled)await playerReady;
+ if(busy)return;
  const k=selected,p=pools.get(k);
  if(!p||!(player.packs[k]>0)){view='market';render();return}
  busy=true;prepareSound();
@@ -149,7 +157,13 @@ const awards=[
 function trophy(){
  screen.innerHTML='<section class="scroller"><h2>'+t('奖杯','Trophies')+'</h2><p class="sub">'+t('达成收藏目标，领取基础包奖励。','Reach collection milestones to earn packs.')+'</p>'+awards.map(([k,zh,en,goal,fn,n])=>{const done=player.trophies[k],v=fn(player);return '<div class="award"><span class="medal">'+(v>=goal?'🏆':'◇')+'</span><div><b>'+t(zh,en)+'</b><small>'+Math.min(v,goal)+' / '+goal+' · '+t('基础包','Basic packs')+' ×'+n+'</small></div><button class="claim" data-award="'+k+'" '+(done||v<goal?'disabled':'')+'>'+t(done?'已领取':v>=goal?'领取':'未达成',done?'Claimed':v>=goal?'Claim':'Locked')+'</button></div>'}).join('')+'</section>'
 }
-function render(){document.querySelector('.world').classList.toggle('fresh',view==='home'&&!player.opens&&!Object.keys(player.cards).length);renderDock();({home,atlas,trophy,market,result}[view]||home)()}
+function render(){
+ const note=$('#session-status');
+ if(note){
+  note.hidden=!temporaryProfile;
+  if(temporaryProfile)note.textContent=t('临时收藏模式 · 可正常开包，关闭页面后本次收藏会清空。','Temporary collection · You can open packs. Progress lasts for this session.');
+ }
+ document.querySelector('.world').classList.toggle('fresh',view==='home'&&!player.opens&&!Object.keys(player.cards).length);renderDock();({home,atlas,trophy,market,result}[view]||home)()}
 function go(v){if(!pageLinks.some(l=>l[0]===v))return;view=v;location.hash=v;render()}
 function favorite(id){
  if(!player.cards[id]){tell(t('获得后可加入收藏','Collect this card first'));return}
@@ -168,7 +182,12 @@ function share(id){dialog(t('分享角色','Share card'),'<p>'+text(charactersBy
 function gift(){dialog(t('礼物','Gift'),'<p>'+t('粘贴好友分享的角色代码，每个版本可领取一次。','Paste a shared character code. Each edition can be redeemed once.')+'</p><p><label class="quiet">'+t('从卡片图片导入','Import a card image')+'<input type="file" id="gift-image" accept="image/png" style="width:1px;opacity:.01"></label></p><textarea id="giftcode" placeholder="NEXUS-…"></textarea><button class="claim" data-redeem>'+t('领取角色','Redeem character')+'</button>')}
 async function dispatch(b){
  const d=b.dataset;
- if('close' in d){overlay.close();return}
+ if('retryart' in d){
+  const img=b.parentElement.querySelector('img');
+  if(img){b.hidden=true;const url=new URL(img.src);if(/^https?:$/.test(url.protocol))url.searchParams.set('retry',Date.now());img.src=url.href}
+  return;
+ }
+ if('close' in d){closeDialog();return}
  if('language' in d){lang=lang==='en'?'zh':'en';setPref('nexus-lang',lang);render();return}
  if('about' in d){about();return}
  if('rules' in d){rules();return}
@@ -211,7 +230,7 @@ async function dispatch(b){
   const pending=levelOf(player)-1-(player.chestLevel||0);
   dialog(t('等级宝箱','Level chest'),'<p>'+t('每开 10 包升一级，每级获得一个基础包。','Every 10 packs earns a level and one basic pack.')+'</p><p>Lv. '+levelOf(player)+' · '+player.opens%10+' / 10</p><button class="claim" data-chestclaim '+(!pending?'disabled':'')+'>'+t('领取','Claim')+' ×'+pending+'</button>');return
  }
- if('chestclaim' in d){const n=await update(s=>{const earned=levelOf(s)-1,count=earned-(s.chestLevel||0);if(count<=0)throw Error('尚无奖励');addPack(s,'base',count);s.chestLevel=earned;return count});overlay.close();render();tell(t('基础包 +','Basic packs +')+n);return}
+ if('chestclaim' in d){const n=await update(s=>{const earned=levelOf(s)-1,count=earned-(s.chestLevel||0);if(count<=0)throw Error('尚无奖励');addPack(s,'base',count);s.chestLevel=earned;return count});closeDialog();render();tell(t('基础包 +','Basic packs +')+n);return}
  if(d.pixel){
   const c=charactersById.get(d.pixel);
   if(c)dialog(c.name+' · '+t('像素小人','Pixel character'),NexusPixel.closeup(c));
@@ -226,9 +245,17 @@ async function dispatch(b){
  if('redeem' in d){
   const key=canonicalId($('#giftcode').value.trim().replace(/^NEXUS-/i,''));if(!charactersById.has(key))throw Error(t('未找到这个角色代码','Unknown character code'));
   await update(s=>{if(s.gifts[key]||s.cards[key])throw Error(t('已经拥有这张卡','Already owned'));s.gifts[key]=true;s.cards[key]={at:Date.now(),times:1}});
-  overlay.close();rolls=[{id:key}];rollAt=0;resultOrigin='atlas';view='result';render()
+  closeDialog();rolls=[{id:key}];rollAt=0;resultOrigin='atlas';view='result';render()
  }
 }
+function onPictureLoad(event){
+ const img=event.target;
+ if(img.tagName!=='IMG')return;
+ const retry=img.closest('.picture')?.querySelector('[data-retryart]');
+ if(retry)retry.hidden=event.type==='load';
+}
+document.addEventListener('error',onPictureLoad,true);
+document.addEventListener('load',onPictureLoad,true);
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(b)dispatch(b).catch(errorMsg)});
 let touchX=0;
 screen.addEventListener('pointerdown',e=>{if(e.target.closest('[data-open]')){touchX=e.clientX;e.target.setPointerCapture?.(e.pointerId)}});
@@ -245,7 +272,10 @@ function followLocation(){
  view=hashView();render();
 }
 window.addEventListener('hashchange',followLocation);
-followLocation();readState().then(s=>{player=s;enabled=true;render()}).catch(errorMsg);
+followLocation();
+const playerReady=readState().catch(()=>{
+ useSessionProfile();return copyProfile(temporaryProfile);
+}).then(s=>{player=s;enabled=true;render()});
 async function saveImage(c){
 
  const canvas=await NexusPrint.paint(c,{profile:NexusCard.profile(c),finish:NexusFX.stock[c.rank].accent,brand:t('次元卡藏','Nexus Cards')});

@@ -90,7 +90,7 @@ function archiveMark(id,a){
 function render(c){
  const a=profile(c),key=c.characterId||c.id,level=c.rank;
  return '<article class="card paper-card tier-'+level+'" data-grade="'+level+'" data-edition-id="'+html(c.id)+'" tabindex="0" role="group" aria-label="'+html(a.name)+' '+level+'">'+
- '<div class="picture">'+NexusPixel.scene(c)+'<span class="serial">'+html(a.number.toUpperCase())+(level==='SP'?' / SP':'')+'</span></div>'+
+ '<div class="picture">'+NexusPixel.scene(c)+'<button type="button" class="art-retry" data-retryart hidden>'+t('插图未载入 · 点击重试','Illustration unavailable · Retry')+'</button><span class="serial">'+html(a.number.toUpperCase())+(level==='SP'?' / SP':'')+'</span></div>'+
  '<div class="dossier"><div class="id-line"><span class="badge">'+level+'</span><h3>'+html(a.name)+'</h3><span class="score">'+a.score+'</span></div>'+
  '<p class="meta">'+html(a.series)+(a.group===a.name?'':'　·　'+html(a.group))+'</p><div class="profile">'+a.stats.map(([label,value])=>'<div><small>'+html(label)+'</small><b>'+html(value)+'</b></div>').join('')+'</div>'+
  '<div class="rule"></div><div class="lore"><small>'+t('角色手记','Character notes')+'</small><p>'+html(a.story)+'</p></div><div class="radar">'+(a.axes?radar(a):archiveMark(key,a))+'</div>'+
@@ -111,7 +111,7 @@ function setAngle(card,x=0,y=0){
 function wireCard(card,onInspect){
  let gesture=null;
  card.addEventListener('pointerdown',e=>{
-   if(e.button!==0||!e.isPrimary)return;
+   if(e.button!==0||!e.isPrimary||e.target.closest('[data-retryart]'))return;
    const start=angles.get(card)||{x:0,y:0};
    gesture={id:e.pointerId,px:e.clientX,py:e.clientY,x:start.x,y:start.y,moved:false};
    card.setPointerCapture?.(e.pointerId);
@@ -135,6 +135,7 @@ function wireCard(card,onInspect){
  card.addEventListener('lostpointercapture',e=>release(e,true));
  card.addEventListener('dblclick',()=>setAngle(card));
  card.addEventListener('keydown',e=>{
+   if(e.target!==card)return;
    const a=angles.get(card)||{x:0,y:0};
    const moves={ArrowLeft:[0,-4],ArrowRight:[0,4],ArrowUp:[4,0],ArrowDown:[-4,0]};
    if(e.key in moves){e.preventDefault();setAngle(card,a.x+moves[e.key][0],a.y+moves[e.key][1])}

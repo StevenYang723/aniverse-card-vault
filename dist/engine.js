@@ -76,9 +76,17 @@ function reconcileIdentities(s){
  }
  return s;
 }
+let temporaryProfile=null;
+function useSessionProfile(){
+ if(!temporaryProfile)temporaryProfile=initialState();
+}
+function copyProfile(s){return JSON.parse(JSON.stringify(s))}
 const dbPromise=new Promise((resolve,reject)=>{
  const r=indexedDB.open('nexus-card-vault',4);
+ let blocked=false;
+ r.onblocked=()=>{blocked=true;resolve(null)};
  r.onupgradeneeded=()=>{
+  if(blocked){r.transaction.abort();return}
   const db=r.result;
   if(db.objectStoreNames.contains('profile')){
    const profile=r.transaction.objectStore('profile'),request=profile.get('player');
@@ -91,10 +99,21 @@ const dbPromise=new Promise((resolve,reject)=>{
   legacy.onsuccess=()=>{migrateOld(s,legacy.result);profile.put(s)};
  };
  r.onerror=()=>reject(r.error);
- r.onsuccess=()=>{r.result.onversionchange=()=>r.result.close();resolve(r.result)};
+ r.onsuccess=()=>{
+  if(blocked){r.result.close();return}
+  r.result.onversionchange=()=>r.result.close();resolve(r.result);
+ };
+}).catch(()=>null).then(db=>{
+ if(!db)useSessionProfile();
+ return db;
 });
 async function change(fn){
  const db=await dbPromise;
+ if(temporaryProfile){
+  const next=copyProfile(temporaryProfile),value=fn(next);
+  temporaryProfile=next;
+  return {state:copyProfile(next),value};
+ }
  return new Promise((resolve,reject)=>{
   let next,value,reason;
   const tx=db.transaction('profile','readwrite'),store=tx.objectStore('profile'),r=store.get('player');
@@ -104,7 +123,9 @@ async function change(fn){
  });
 }
 async function readState(){
- const db=await dbPromise;return new Promise((resolve,reject)=>{
+ const db=await dbPromise;
+ if(temporaryProfile)return copyProfile(temporaryProfile);
+ return new Promise((resolve,reject)=>{
   const r=db.transaction('profile').objectStore('profile').get('player');
   r.onsuccess=()=>resolve(r.result||initialState());r.onerror=()=>reject(r.error)
  })

@@ -20,11 +20,11 @@ const NexusPixel = (() => {
     };
   }
 
-  // A single raster contains the landscape and the character. The viewBox only
-  // selects a finished illustration; it never positions a separate character layer.
+  // Each viewport clips one finished raster. Browsers load it as an ordinary image.
   function crop(f,x,y,w,h,cssClass) {
-    const view = [f.x+x,f.y+y,w,h].join(' ');
-    return '<svg class="'+cssClass+'" width="'+w+'" height="'+h+'" viewBox="'+view+'" preserveAspectRatio="none" overflow="hidden" focusable="false" aria-hidden="true"><image width="'+f.w+'" height="'+f.h+'" href="'+f.src+'" xlink:href="'+f.src+'"/></svg>';
+    const position='left:'+(-(f.x+x)/w*100)+'%;top:'+(-(f.y+y)/h*100)+'%;';
+    const dimensions='width:'+(f.w/w*100)+'%;height:'+(f.h/h*100)+'%;';
+    return '<span class="pixel-viewport '+cssClass+'"><img src="'+f.src+'" alt="" draggable="false" style="'+position+dimensions+'"></span>';
   }
   function scene(c) {
     const f = frame(c);
