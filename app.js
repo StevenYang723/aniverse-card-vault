@@ -10,6 +10,7 @@ let lang=getPref('nexus-lang','zh'),sound=getPref('nexus-sound','off')==='on';
 const t=(zh,en)=>lang==='en'?en:zh;
 let player=initialState(),view='home',selected='base',busy=false,rolls=[],rollAt=0,resultOrigin='home',bookMode='all',bookPage=0,bookQuery='',grade='',marketQuery='',marketKind='全部',bookSeries='',noticeTimer,audioCtx;
 let enabled=false;
+const tenPackCount=10;
 function tell(msg){clearTimeout(noticeTimer);$('#toast').textContent=msg;noticeTimer=setTimeout(()=>$('#toast').textContent='',2500)}
 function dialog(title,body){$('#dialog-body').innerHTML='<button class="x" data-close aria-label="关闭">×</button><h2>'+text(title)+'</h2>'+body;if(!overlay.hasAttribute('open')){if(overlay.showModal)overlay.showModal();else{overlay.classList.add('dialog-fallback');overlay.setAttribute('open','')}}}
 function closeDialog(){if(overlay.close)overlay.close();else{overlay.removeAttribute('open');overlay.dispatchEvent(new Event('close'))}}
@@ -48,7 +49,8 @@ function home(){
  screen.innerHTML='<div class="intro"><h1><span>1 in</span> '+roster.length.toLocaleString('en-US')+'</h1><p>'+t('每位角色各有一张原始卡和一张 SP。','Every character has a base card and an SP.')+'</p></div>'+
  '<div class="progress-strip"><button class="level-readout" data-chest><strong>'+t('等级 ','Lv. ')+level+'</strong><span class="meter"><i style="width:'+player.xp%10*10+'%"></i></span><span>'+player.xp%10+' / 10 '+t('经验','XP')+'</span></button><button class="odds-link" data-rules>'+t('抽卡几率','Odds')+'</button></div>'+
  '<div class="stage">'+(balance?'<div class="floating"><span class="pullmark"></span>'+pack(selected,true)+'<span class="count">×'+displayedCount(balance)+'</span></div>':'<div class="empty">'+t('卡包已开完','All packs opened')+'<p><button class="claim" data-nav="market">'+t('去商店领卡包','Visit the market')+'</button></p></div>')+'</div>'+
- '<div class="home-actions">'+(balance>1?'<button class="quiet" data-batch>'+t('卡包连抽','Batch open')+' ×'+Math.min(5,balance)+'</button>':'')+'</div>'+
+ '<div class="home-actions">'+(balance>1?'<button class="quiet" data-batch>'+t('卡包连抽','Batch open')+' ×'+Math.min(5,balance)+'</button>':'')+
+ (balance?'<button class="ten-open" data-ten '+(balance<tenPackCount?'disabled':'')+'>'+t('十连抽','Open ten')+(balance<tenPackCount?'<small>'+t('还差 ','Need ')+(tenPackCount-balance)+t(' 包',' more')+'</small>':'')+'</button>':'')+'</div>'+
  '<div class="tray">'+inStock.map(k=>'<button class="slot '+(k===selected?'active':'')+'" data-select="'+text(k)+'" aria-label="'+text(nameOf(k))+'">'+pack(k)+'<sup>'+displayedCount(packCount(player,k))+'</sup><label>'+text(nameOf(k))+'</label></button>').join('')+'</div>'
 }
 function prepareSound(){
@@ -88,21 +90,48 @@ async function openPacks(n,k=selected){
   if(!results){view=previousView;render();return}
   selected=k;
   rolls=results;rollAt=0;resultOrigin='home';
-  await showDraw(charactersById.get(results[0].id),k);
+  if(n===tenPackCount)await showTen(results,k);
+  else await showDraw(charactersById.get(results[0].id),k);
  }catch(e){if(view==='opening'){view=previousView;render()}errorMsg(e)}finally{busy=false}
 }
+async function animateDraw(c,k,skip,stillHere,feature=false){
+ const base=charactersById.get(characterKey(c.id));
+ const featuredCard=feature&&c.rank!=='SP'?NexusCard.render(c):null;
+ const skipped=await NexusFX.open(pack(k),base.rank,{open:t('正在拆开卡包','Opening pack'),skip},featuredCard);
+ if(c.rank==='SP'&&!skipped&&view==='opening'&&stillHere()){
+  return NexusFX.upgrade(NexusCard.render(base),NexusCard.render(c),{open:t('角色登场','Card reveal'),base:base.rank+' · '+base.name,sp:t('升罕 · SP 钻石切面','Upgraded · SP diamond'),skip});
+ }
+ return skipped;
+}
 async function showDraw(c,k,stillHere=()=>true){
- const base=charactersById.get(characterKey(c.id)),skip=t('跳过演出','Skip');
  if(view!=='opening')enterOpening();
  try{
-  const skipped=await NexusFX.open(pack(k),base.rank,{open:t('正在拆开卡包','Opening pack'),skip});
-  if(c.rank==='SP'&&!skipped&&view==='opening'&&stillHere()){
-   await NexusFX.upgrade(NexusCard.render(base),NexusCard.render(c),{open:t('角色登场','Card reveal'),base:base.rank+' · '+base.name,sp:t('升罕 · SP 钻石切面','Upgraded · SP diamond'),skip});
-  }
+  await animateDraw(c,k,t('跳过演出','Skip'),stillHere);
  }finally{
   if(view==='opening'&&stillHere()){
    view='result';render();presentDraw(c);
    screen.querySelector('.resulttop>span')?.focus({preventScroll:true});
+  }
+ }
+}
+async function showTen(results,k){
+ const editions=results.map(r=>charactersById.get(r.id));
+ const featured=editions.filter(c=>tierValue[c.rank]>=tierValue.SR);
+ const skip=t('查看十张结果','Show all ten'),stillHere=()=>view==='opening';
+ try{
+  if(!featured.length){
+   const rank=editions.some(c=>c.rank==='R')?'R':'N';
+   await NexusFX.open(pack(k),rank,{open:t('十连开包','Opening ten packs'),skip});
+  }
+  for(const card of featured){
+   if(!stillHere())break;
+   playTone(card.rank==='SP'?card.originalRank:card.rank);
+   if(await animateDraw(card,k,skip,stillHere,true))break;
+  }
+ }finally{
+  if(stillHere()){
+   view='tenResult';render();
+   screen.querySelector('.ten-results h2').focus({preventScroll:true});
   }
  }
 }
@@ -128,7 +157,7 @@ function enlarge(c){
 function editionLink(id,caption){
  return '<button class="edition-link" data-inspect="'+text(id)+'">'+text(caption)+'</button>';
 }
-function drawActions(more){
+function drawActions(more,repeatTen=false){
  const next=nextAvailablePack();
  const alternate=!more&&next&&next!==selected;
  let forward='';
@@ -137,7 +166,23 @@ function drawActions(more){
    (more?t('下一张','Next card'):t('开启下一包','Open next pack'))+
    (alternate?'<small>'+text(nameOf(next))+'</small>':'')+'</button>';
  }
- return '<div class="draw-actions">'+forward+'<button class="draw-home" data-back>'+t('返回主页','Return home')+'</button></div>';
+ const repeat=repeatTen&&packCount(player,selected)>=tenPackCount?'<button class="ten-open" data-ten>'+t('再来十连','Open ten more')+'</button>':'';
+ return '<div class="draw-actions">'+repeat+forward+'<button class="draw-home" data-back>'+t('返回主页','Return home')+'</button></div>';
+}
+function tenResult(){
+ const totals=rolls.reduce((sum,r)=>({xp:sum.xp+r.xp,stones:sum.stones+r.stones,packs:sum.packs+r.packsAwarded}),{xp:0,stones:0,packs:0});
+ const rewards=[t('经验 +','XP +')+totals.xp];
+ if(totals.stones)rewards.push(t('祈愿石 +','Wish stones +')+totals.stones);
+ if(totals.packs)rewards.push(t('升级奖励 · 标准包 +','Level reward · Packs +')+totals.packs);
+ const cards=rolls.map(r=>{
+  const c=charactersById.get(r.id);
+  return '<li><button class="ten-card" data-detail="'+text(c.id)+'" data-grade="'+c.rank+'">'+
+   '<span class="ten-art">'+NexusPixel.scene(c)+'<b class="badge '+c.rank+'">'+c.rank+'</b></span>'+
+   '<strong>'+text(c.name)+'</strong><span class="ten-series">'+text(c.work)+'</span><small>'+
+   (r.duplicate?t('重复 · 祈愿石 +','Duplicate · Stones +')+r.stones:t('新卡入册','New card'))+'</small></button></li>';
+ }).join('');
+ screen.innerHTML='<section class="ten-results"><header><h2 tabindex="-1">'+t('十连结果','Ten-pack results')+'</h2><p>'+text(nameOf(selected))+' × '+tenPackCount+'</p></header>'+
+  '<ol class="ten-grid">'+cards+'</ol><p class="ten-rewards">'+rewards.join('　·　')+'</p></section>'+drawActions(false,true);
 }
 function result(){
  const r=rolls[rollAt];if(!r){view='home';home();return}
@@ -261,7 +306,8 @@ function trophy(){
  screen.innerHTML='<section class="scroller"><h2>'+t('奖杯','Trophies')+'</h2><p class="sub">'+t('达成收藏目标，领取标准卡包奖励。','Reach collection milestones to earn packs.')+'</p>'+awards.map(([k,zh,en,goal,fn,n])=>{const done=player.trophies[k],v=fn(player);return '<div class="award"><span class="medal">'+(v>=goal?'🏆':'◇')+'</span><div><b>'+t(zh,en)+'</b><small>'+Math.min(v,goal)+' / '+goal+' · '+t('标准卡包','Basic packs')+' ×'+n+'</small></div><button class="claim" data-award="'+k+'" '+(done||v<goal?'disabled':'')+'>'+t(done?'已领取':v>=goal?'领取':'未达成',done?'Claimed':v>=goal?'Claim':'Locked')+'</button></div>'}).join('')+'</section>'
 }
 function render(){
- const opening=view==='opening',drawing=view==='result'&&resultOrigin==='home';
+ const opening=view==='opening',drawing=view==='tenResult'||view==='result'&&resultOrigin==='home';
+ document.body.classList.toggle('ten-summary',view==='tenResult');
  document.body.classList.toggle('in-draw',opening||drawing);
  dock.hidden=opening||drawing;
  const note=$('#session-status');
@@ -272,7 +318,7 @@ function render(){
  document.querySelector('.world').classList.toggle('fresh',view==='home'&&!player.unlimitedPacks&&!player.opens&&!Object.keys(player.cards).length);
  if(opening){screen.replaceChildren();return}
  if(!dock.hidden)renderDock();
- ({home,atlas,trophy,market,result}[view]||home)();
+ ({home,atlas,trophy,market,result,tenResult}[view]||home)();
 }
 function go(v){if(!pageLinks.some(l=>l[0]===v))return;view=v;location.hash=v;render()}
 function favorite(id){
@@ -305,11 +351,14 @@ async function dispatch(b){
  if(busy)return;
  if(d.nav){go(d.nav);return}
  if(d.select){selected=d.select;home();return}
+ if('ten' in d){await openPacks(tenPackCount);return}
+ if(d.detail){enlarge(charactersById.get(d.detail));return}
  if('open' in d||'batch' in d){await openPacks('batch' in d?Math.min(5,packCount(player,selected)):1);return}
  if('next' in d){
   if(resultOrigin==='atlas'){go('atlas');return}
+  if(d.pack){await openPacks(1,d.pack);return}
   if(rollAt+1<rolls.length){busy=true;rollAt++;try{await showDraw(charactersById.get(rolls[rollAt].id),selected)}finally{busy=false}return}
-  if(d.pack)await openPacks(1,d.pack);return
+  return
  }
  if('back' in d){go(resultOrigin);return}
  if(d.replay){

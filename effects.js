@@ -47,7 +47,7 @@ const NexusFX = (() => {
     el.style.setProperty('--fx-ink',stock[grade].ink);
     el.style.setProperty('--fx-light',stock[grade].light);
   }
-  function open(packMarkup,grade,label){
+  function open(packMarkup,grade,label,featuredCard=null){
     leaveOpen?.();
     if(reduced())return Promise.resolve(false);
     const level=order.indexOf(grade), material=stock[grade];
@@ -82,7 +82,18 @@ const NexusFX = (() => {
         resolve(skipped);
       }
       leaveOpen=finish;
-      timer=setTimeout(()=>finish(false),material.duration);
+      timer=setTimeout(()=>{
+        if(!featuredCard){finish(false);return}
+        const stage=document.createElement('div');
+        stage.className='ten-feature resultview';stage.inert=true;
+        stage.innerHTML=featuredCard;
+        veil.replaceChildren(stage,button);
+        const card=stage.querySelector('.paper-card');
+        veil.setAttribute('aria-label',card.getAttribute('aria-label'));
+        button.focus({preventScroll:true});
+        arrival(card,grade);
+        timer=setTimeout(()=>finish(false),1700);
+      },material.duration);
       button.addEventListener('click',()=>finish(true),{once:true});
       document.addEventListener('keydown',stop,true);
     });
@@ -104,15 +115,15 @@ const NexusFX = (() => {
     button.textContent=copy.skip;status.textContent=copy.base;
     document.body.append(veil);if(world)world.inert=true;
     button.focus({preventScroll:true});
-    await new Promise(resolve=>{
+    return new Promise(resolve=>{
       const timers=[];
-      function finish(){
+      function finish(skipped=true){
         if(leaveOpen!==finish)return;
         leaveOpen=null;timers.forEach(clearTimeout);
         document.removeEventListener('keydown',key,true);veil.remove();
         if(world)world.inert=priorInert;
         if(priorFocus?.isConnected)priorFocus.focus({preventScroll:true});
-        resolve();
+        resolve(skipped);
       }
       function key(e){
         if(e.key==='Tab'){e.preventDefault();button.focus();return}
@@ -124,8 +135,8 @@ const NexusFX = (() => {
       }
       leaveOpen=finish;
       if(!calm)timers.push(setTimeout(()=>{veil.dataset.phase='charge'},1080));
-      timers.push(setTimeout(reveal,calm?420:1520),setTimeout(finish,calm?890:2850));
-      button.addEventListener('click',finish,{once:true});document.addEventListener('keydown',key,true);
+      timers.push(setTimeout(reveal,calm?420:1520),setTimeout(()=>finish(false),calm?890:2850));
+      button.addEventListener('click',()=>finish(true),{once:true});document.addEventListener('keydown',key,true);
     });
   }
   function arrival(card,grade) {
