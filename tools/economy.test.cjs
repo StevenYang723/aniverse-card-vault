@@ -10,7 +10,7 @@ const game = vm.createContext({ crypto: webcrypto });
 for (const file of ['catalog.js', 'series-keys.js', 'engine.js']) {
   vm.runInContext(fs.readFileSync(path.join(dist, file), 'utf8'), game);
 }
-const model = vm.runInContext('({tiers,roster,pools,tierChances,initialState,recordDraw,drawPacks,levelOf,dailyStock,buyDaily,shopDay,migrateEconomy})', game);
+const model = vm.runInContext('({tiers,roster,pools,tierChances,initialState,recordDraw,drawPacks,levelOf,dailyStock,buyDaily,shopDay,migrateEconomy,claimPack,nextPackClaim,packCount,redeemGift})', game);
 
 test('level 58 matches the reference and every pool improves its rare-drop tail', () => {
   const rates = model.tierChances(model.roster, 58);
@@ -97,4 +97,43 @@ test('legacy rewards migrate once and gifts do not count as draws', () => {
   assert.equal(state.xp, 20);
   assert.equal(state.packs.base, 19);
   assert.equal(state.packs['ip:梦想协奏曲！'], 4);
+});
+
+
+test('each free pack has an independent one-hour claim time, including existing saves', () => {
+  const s = model.initialState();
+  const now = 8000000;
+  s.claims.base = now - 3599999;
+  assert.throws(() => model.claimPack(s, 'base', now));
+  assert.equal(model.claimPack(s, 'base', now + 1), 10);
+  assert.equal(model.claimPack(s, '动漫', now + 1), 1);
+  assert.throws(() => model.claimPack(s, '动漫', now + 3600000));
+  assert.equal(model.claimPack(s, '动漫', now + 3600001), 1);
+  assert.equal(s.packs.base, 20);
+  assert.throws(() => model.claimPack(s, 'invalid', now));
+});
+
+test('unlimited packs persist for all pools and redemption is idempotent', () => {
+  const s = model.initialState();
+  delete s.unlimitedPacks;
+  s.packs.base = 0;
+  assert.throws(() => model.drawPacks(s, 'base', 1));
+  assert.throws(() => model.redeemGift(s, '114514191981'));
+  assert(!s.unlimitedPacks);
+  assert.equal(model.redeemGift(s, ' 1145141919810 ').already, false);
+  assert.equal(model.redeemGift(s, '1145141919810').already, true);
+  const saved = JSON.parse(JSON.stringify(s));
+  for (const k of ['base', '动漫', 'ip:' + model.roster[0].work]) {
+    assert.equal(model.packCount(saved, k), Infinity);
+    assert.equal(model.drawPacks(saved, k, 5).length, 5);
+    assert.equal(model.packCount(saved, k), Infinity);
+  }
+  assert.equal(saved.opens, 15);
+  assert(saved.xp >= 15);
+  assert.throws(() => model.drawPacks(saved, 'invalid', 1));
+  const fresh = model.initialState();
+  const id = model.roster[0].id;
+  assert.equal(model.redeemGift(fresh, 'NEXUS-' + id).id, id);
+  assert.throws(() => model.redeemGift(fresh, 'NEXUS-' + id));
+  assert(!fresh.unlimitedPacks);
 });

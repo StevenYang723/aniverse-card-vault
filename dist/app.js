@@ -38,17 +38,18 @@ function pack(k,large=false){
 function portrait(c,cls=''){return '<span class="pixel-mount '+cls+'" role="img" aria-label="'+text(c.name)+'">'+NexusPixel.figure(c)+'</span>'}
 const pageLinks=[['home','home','主页','Home'],['atlas','book','图鉴','Binder'],['trophy','cup','奖杯','Trophies'],['market','market','商店','Shop']];
 function renderDock(){
- dock.innerHTML='<nav class="docknav">'+pageLinks.map(([id,ic,zh,en])=>'<button data-nav="'+id+'" '+((view===id||view==='result'&&resultOrigin===id)?'class="on" aria-current="page"':'')+'>'+icon(ic)+t(zh,en)+'</button>').join('')+'</nav><div class="foot"><button class="symbol" data-about aria-label="规则">ⓘ</button><button data-language>◎ '+t('简中','EN')+'</button><span class="total">'+t('已收录 ','Owned ')+Object.keys(player.cards).length.toLocaleString()+' / '+charactersById.size.toLocaleString()+'</span><button data-gift>🎁 '+t('礼物','Gift')+'</button></div>'
+ dock.innerHTML='<nav class="docknav">'+pageLinks.map(([id,ic,zh,en])=>'<button data-nav="'+id+'" '+((view===id||view==='result'&&resultOrigin===id)?'class="on" aria-current="page"':'')+'>'+icon(ic)+t(zh,en)+'</button>').join('')+'</nav><div class="foot"><button class="symbol" data-about aria-label="规则">ⓘ</button><button data-language>◎ '+t('简中','EN')+'</button><span class="total">'+t('已收录 ','Owned ')+Object.keys(player.cards).length.toLocaleString()+' / '+charactersById.size.toLocaleString()+'</span><button data-gift>🎁 '+t('礼包','Gifts')+'</button></div>'
 }
+function displayedCount(n){return n===Infinity?'∞':n}
 function home(){
- const inStock=Object.keys(player.packs).filter(k=>player.packs[k]>0&&pools.has(k));
+ const inStock=Array.from(new Set([...Object.keys(player.packs),selected])).filter(k=>pools.has(k)&&packCount(player,k)>0);
  if(!inStock.includes(selected))selected=inStock[0]||'base';
- const level=levelOf(player),balance=player.packs[selected]||0;
+ const level=levelOf(player),balance=packCount(player,selected);
  screen.innerHTML='<div class="intro"><h1><span>1 in</span> '+roster.length.toLocaleString('en-US')+'</h1><p>'+t('每位角色各有一张原始卡和一张 SP。','Every character has a base card and an SP.')+'</p></div>'+
  '<div class="progress-strip"><button class="level-readout" data-chest><strong>'+t('等级 ','Lv. ')+level+'</strong><span class="meter"><i style="width:'+player.xp%10*10+'%"></i></span><span>'+player.xp%10+' / 10 '+t('经验','XP')+'</span></button><button class="odds-link" data-rules>'+t('抽卡几率','Odds')+'</button></div>'+
- '<div class="stage">'+(balance?'<div class="floating"><span class="pullmark"></span>'+pack(selected,true)+'<span class="count">×'+balance+'</span></div>':'<div class="empty">'+t('卡包已开完','All packs opened')+'<p><button class="claim" data-nav="market">'+t('去商店领卡包','Visit the market')+'</button></p></div>')+'</div>'+
+ '<div class="stage">'+(balance?'<div class="floating"><span class="pullmark"></span>'+pack(selected,true)+'<span class="count">×'+displayedCount(balance)+'</span></div>':'<div class="empty">'+t('卡包已开完','All packs opened')+'<p><button class="claim" data-nav="market">'+t('去商店领卡包','Visit the market')+'</button></p></div>')+'</div>'+
  '<div class="home-actions">'+(balance>1?'<button class="quiet" data-batch>'+t('卡包连抽','Batch open')+' ×'+Math.min(5,balance)+'</button>':'')+'</div>'+
- '<div class="tray">'+inStock.map(k=>'<button class="slot '+(k===selected?'active':'')+'" data-select="'+text(k)+'" aria-label="'+text(nameOf(k))+'">'+pack(k)+'<sup>'+player.packs[k]+'</sup><label>'+text(nameOf(k))+'</label></button>').join('')+'</div>'
+ '<div class="tray">'+inStock.map(k=>'<button class="slot '+(k===selected?'active':'')+'" data-select="'+text(k)+'" aria-label="'+text(nameOf(k))+'">'+pack(k)+'<sup>'+displayedCount(packCount(player,k))+'</sup><label>'+text(nameOf(k))+'</label></button>').join('')+'</div>'
 }
 function prepareSound(){
  if(!sound)return;
@@ -71,7 +72,7 @@ async function openPacks(n){
  if(!enabled)await playerReady;
  if(busy)return;
  const k=selected,p=pools.get(k);
- if(!p||!(player.packs[k]>0)){view='market';render();return}
+ if(!p||!packCount(player,k)){view='market';render();return}
  busy=true;prepareSound();
  try{
   const results=await update(s=>drawPacks(s,k,n));
@@ -152,10 +153,14 @@ function fillBinder(){
  $('#booklist').innerHTML=(rows||'<p class="empty">'+t('这里还没有角色。','No characters here yet.')+'</p>')+
  '<div class="paging"><button data-pg="-1" '+(bookPage===0?'disabled':'')+'>‹</button><b>'+(bookPage+1)+' / '+pages+'</b><button data-pg="1" '+(bookPage+1>=pages?'disabled':'')+'>›</button></div>'
 }
-const period=6*60*60*1000;
-function canClaim(k,s=player){return Date.now()-(s.claims[k]||0)>=period}
+function claimButton(k){
+ if(player.unlimitedPacks)return '<button class="claim" data-usepack="'+text(k)+'">'+t('选用 ∞','Select ∞')+'</button>';
+ const ready=Date.now()>=nextPackClaim(player,k);
+ const caption=ready?(k==='base'?t('免费领取','Free claim'):t('领取','Claim')):t('已领取','Claimed');
+ return '<button class="claim" data-claim="'+text(k)+'" '+(ready?'':'disabled')+'>'+caption+'</button>';
+}
 function offer(k){
- const ready=canClaim(k);return '<div class="offer">'+pack(k)+'<strong>'+text(nameOf(k))+'</strong><small class="bookmeta">'+pools.get(k).length+' '+t('位角色','characters')+'</small><button class="claim" data-claim="'+text(k)+'" '+(!ready?'disabled':'')+'>'+(!ready?t('已领取','Claimed'):t('领取','Claim'))+'</button></div>'
+ return '<div class="offer">'+pack(k)+'<strong>'+text(nameOf(k))+'</strong><small class="bookmeta">'+pools.get(k).length+' '+t('位角色','characters')+'</small>'+claimButton(k)+'</div>'
 }
 function shopShelf(){
  const day=shopDay();
@@ -167,17 +172,30 @@ function shopShelf(){
  return '<div class="shop-heading"><div><h2>'+t('祈愿商店','Wish shop')+'</h2><small>'+t('每日 00:00 按本地时间刷新','Refreshes at local midnight')+'</small></div><span class="stone-balance">◇ '+player.stones+' '+t('祈愿石','stones')+'</span></div><div class="wish-grid">'+rows+'</div>';
 }
 let shopTimer;
+function refreshShopTimes(){
+ if(view!=='market')return;
+ if(Number(screen.querySelector('[data-buy]')?.dataset.day)!==shopDay()){market();return}
+ for(const button of screen.querySelectorAll('button[data-claim]:disabled')){
+  const k=button.dataset.claim;
+  if(Date.now()>=nextPackClaim(player,k)){
+   button.disabled=false;button.textContent=k==='base'?t('免费领取','Free claim'):t('领取','Claim');
+  }
+ }
+ scheduleShopRefresh();
+}
 function scheduleShopRefresh(){
  clearTimeout(shopTimer);
  const now=new Date(),midnight=new Date(now);
  midnight.setHours(24,0,0,0);
- shopTimer=setTimeout(()=>{if(view==='market')market()},midnight-now+50);
+ let next=midnight.getTime();
+ for(const k of Object.keys(player.claims)){
+  const ready=nextPackClaim(player,k);if(ready>now&&ready<next)next=ready;
+ }
+ shopTimer=setTimeout(refreshShopTimes,Math.max(0,next-Date.now())+40);
 }
-document.addEventListener('visibilitychange',()=>{
- if(!document.hidden&&view==='market'&&Number(screen.querySelector('[data-buy]')?.dataset.day)!==shopDay())market();
-});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshShopTimes()});
 function market(){
- screen.innerHTML='<section class="scroller market-view">'+shopShelf()+'<h3>'+t('领取卡包','Free packs')+'</h3><div class="freebox"><span><b>'+t('标准卡包 ×10','Basic packs ×10')+'</b><small>'+t('每 6 小时可免费领取一次','Refills every 6 hours')+'</small></span><button class="claim" data-claim="base" '+(canClaim('base')?'':'disabled')+'>'+t(canClaim('base')?'免费领取':'已领取',canClaim('base')?'Free claim':'Claimed')+'</button></div><h3>'+t('分类卡包','Category packs')+'</h3><div class="marketgrid">'+['动漫','游戏','轻小说'].map(offer).join('')+'</div><h3>'+t('作品专属包','Series packs')+'</h3><p class="sub">'+t('每包 1 位该作品的角色，同版本重复卡可获得对应数量的祈愿石。','One character from the series. Duplicate editions grant stones.')+'</p><div class="toolbar"><input data-marketsearch value="'+text(marketQuery)+'" placeholder="'+t('搜索作品…','Search a series…')+'"><select data-marketkind aria-label="作品分类">'+['全部','动漫','游戏','轻小说'].map(k=>'<option '+(marketKind===k?'selected':'')+'>'+k+'</option>').join('')+'</select></div><div class="marketgrid" id="offers"></div></section>';fillOffers();scheduleShopRefresh()
+ screen.innerHTML='<section class="scroller market-view">'+shopShelf()+'<h3>'+t('领取卡包','Free packs')+'</h3><div class="freebox"><span><b>'+t('标准卡包 ×10','Basic packs ×10')+'</b><small>'+t('每小时可免费领取一次','Refills every hour')+'</small></span>'+claimButton('base')+'</div><h3>'+t('分类卡包','Category packs')+'</h3><div class="marketgrid">'+['动漫','游戏','轻小说'].map(offer).join('')+'</div><h3>'+t('作品专属包','Series packs')+'</h3><p class="sub">'+t('每包 1 位该作品的角色，同版本重复卡可获得对应数量的祈愿石。','One character from the series. Duplicate editions grant stones.')+'</p><div class="toolbar"><input data-marketsearch value="'+text(marketQuery)+'" placeholder="'+t('搜索作品…','Search a series…')+'"><select data-marketkind aria-label="作品分类">'+['全部','动漫','游戏','轻小说'].map(k=>'<option '+(marketKind===k?'selected':'')+'>'+k+'</option>').join('')+'</select></div><div class="marketgrid" id="offers"></div></section>';fillOffers();scheduleShopRefresh()
 }
 const franchiseSearch=new Map(franchises.map(w=>[w,normalized([w,...Object.keys(seriesRenames).filter(k=>seriesRenames[k]===w)].join('|'))]));
 function fillOffers(){$('#offers').innerHTML=franchises.filter(w=>franchiseSearch.get(w).includes(normalized(marketQuery))&&(marketKind==='全部'||seriesKind.get(w)===marketKind)).map(w=>offer('ip:'+w)).join('')||'<p class="empty">'+t('未找到作品','No matching series')+'</p>'}
@@ -193,7 +211,7 @@ function render(){
   note.hidden=!temporaryProfile;
   if(temporaryProfile)note.textContent=t('临时收藏模式 · 可正常开包，关闭页面后本次收藏会清空。','Temporary collection · You can open packs. Progress lasts for this session.');
  }
- document.querySelector('.world').classList.toggle('fresh',view==='home'&&!player.opens&&!Object.keys(player.cards).length);renderDock();({home,atlas,trophy,market,result}[view]||home)()}
+ document.querySelector('.world').classList.toggle('fresh',view==='home'&&!player.unlimitedPacks&&!player.opens&&!Object.keys(player.cards).length);renderDock();({home,atlas,trophy,market,result}[view]||home)()}
 function go(v){if(!pageLinks.some(l=>l[0]===v))return;view=v;location.hash=v;render()}
 function favorite(id){
  if(!player.cards[id]){tell(t('获得后可加入收藏','Collect this card first'));return}
@@ -208,8 +226,8 @@ function rules(){
  }).join('');
  dialog(t('抽卡几率','Draw odds'),'<p>'+text(nameOf(selected))+' · '+t('等级 ','Level ')+level+'</p><div class="odds-list">'+rows+'</div><p>'+t('升级后稀有卡的几率提高。专属包只在本包收录的稀有度中抽取。','Higher levels improve rare drops. Series packs draw only from available tiers.')+'</p>');
 }
-function share(id){dialog(t('分享角色','Share card'),'<p>'+text(charactersById.get(id).name)+' · '+t('将代码交给好友，可在「礼物」中领取。','Give this code to a friend to redeem under Gifts.')+'</p><input readonly id="code" value="NEXUS-'+text(id)+'"><p><button class="claim" data-copy>'+t('复制代码','Copy code')+'</button></p><button class="claim" data-saveimage="'+id+'">'+t('保存卡片图片','Save card image')+'</button>')}
-function gift(){dialog(t('礼物','Gift'),'<p>'+t('粘贴好友分享的角色代码，每个版本可领取一次。','Paste a shared character code. Each edition can be redeemed once.')+'</p><p><label class="quiet">'+t('从卡片图片导入','Import a card image')+'<input type="file" id="gift-image" accept="image/png" style="width:1px;opacity:.01"></label></p><textarea id="giftcode" placeholder="NEXUS-…"></textarea><button class="claim" data-redeem>'+t('领取角色','Redeem character')+'</button>')}
+function share(id){dialog(t('分享角色','Share card'),'<p>'+text(charactersById.get(id).name)+' · '+t('将代码交给好友，可在「礼包」中领取。','Give this code to a friend to redeem under Gifts.')+'</p><input readonly id="code" value="NEXUS-'+text(id)+'"><p><button class="claim" data-copy>'+t('复制代码','Copy code')+'</button></p><button class="claim" data-saveimage="'+id+'">'+t('保存卡片图片','Save card image')+'</button>')}
+function gift(){dialog(t('兑换礼包','Redeem a gift'),'<p>'+t('输入礼包码，或粘贴好友分享的角色代码。','Enter a gift code or a shared character code.')+'</p><p><label class="quiet">'+t('从卡片图片导入','Import a card image')+'<input type="file" id="gift-image" accept="image/png" style="width:1px;opacity:.01"></label></p><textarea id="giftcode" placeholder="'+t('礼包码或角色代码','Gift or character code')+'"></textarea><button class="claim" data-redeem>'+t('兑换','Redeem')+'</button>')}
 async function dispatch(b){
  const d=b.dataset;
  if('retryart' in d){
@@ -225,11 +243,11 @@ async function dispatch(b){
  if(busy)return;
  if(d.nav){go(d.nav);return}
  if(d.select){selected=d.select;home();return}
- if('open' in d||'batch' in d){await openPacks('batch' in d?Math.min(5,player.packs[selected]):1);return}
+ if('open' in d||'batch' in d){await openPacks('batch' in d?Math.min(5,packCount(player,selected)):1);return}
  if('next' in d){
   if(resultOrigin==='atlas'){go('atlas');return}
   if(rollAt+1<rolls.length){busy=true;rollAt++;try{await showDraw(charactersById.get(rolls[rollAt].id),selected)}finally{busy=false}return}
-  if(!player.packs[selected]){go('home');return}await openPacks(1);return
+  if(!packCount(player,selected)){go('home');return}await openPacks(1);return
  }
  if('back' in d){go(resultOrigin);return}
  if(d.replay){
@@ -246,9 +264,9 @@ async function dispatch(b){
  if(d.mode){bookMode=d.mode;bookPage=0;atlas();return}
  if(d.grade){grade=grade===d.grade?'':d.grade;bookPage=0;atlas();return}
  if(d.pg){bookPage+=Number(d.pg);fillBinder();$('.scroller').scrollTop=0;return}
+ if(d.usepack&&pools.has(d.usepack)&&player.unlimitedPacks){selected=d.usepack;go('home');return}
  if(d.claim){
-  const k=d.claim,n=k==='base'?10:1;
-  await update(s=>{if(!canClaim(k,s))throw Error(t('本轮已领取','Already claimed'));s.claims[k]=Date.now();addPack(s,k,n)});
+  const k=d.claim,n=await update(s=>claimPack(s,k));
   selected=k;go('home');tell(t('已领取 ','Received ')+nameOf(k)+' ×'+n);return
  }
  if(d.award){
@@ -281,9 +299,13 @@ async function dispatch(b){
  if('copy' in d){try{await navigator.clipboard.writeText($('#code').value);tell(t('已复制','Copied'))}catch{$('#code').select()}return}
  if('gift' in d){gift();return}
  if('redeem' in d){
-  const key=canonicalId($('#giftcode').value.trim().replace(/^NEXUS-/i,''));if(!charactersById.has(key))throw Error(t('未找到这个角色代码','Unknown character code'));
-  await update(s=>{if(s.gifts[key]||s.cards[key])throw Error(t('已经拥有这张卡','Already owned'));s.gifts[key]=true;s.cards[key]={at:Date.now(),times:1}});
-  closeDialog();rolls=[{id:key}];rollAt=0;resultOrigin='atlas';view='result';render()
+  const input=$('#giftcode').value,reward=await update(s=>redeemGift(s,input));
+  closeDialog();
+  if(reward.unlimited){
+   selected='base';go('home');
+   tell(reward.already?t('无限卡包已启用','Unlimited packs are active'):t('已解锁全部无限卡包','Unlimited packs unlocked'));return;
+  }
+  rolls=[{id:reward.id}];rollAt=0;resultOrigin='atlas';view='result';render()
  }
 }
 function onPictureLoad(event){

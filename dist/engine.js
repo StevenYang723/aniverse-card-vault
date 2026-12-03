@@ -54,14 +54,38 @@ for(const c of roster){
  }
 }
 function initialState(){
- return {key:'player',cards:{},packs:{base:10,'动漫':1,'游戏':1,'轻小说':1},favorites:{},claims:{},gifts:{},trophies:{},opens:0,duplicates:0,xp:0,stones:0,shop:null};
+ return {key:'player',cards:{},packs:{base:10,'动漫':1,'游戏':1,'轻小说':1},favorites:{},claims:{},gifts:{},trophies:{},opens:0,duplicates:0,xp:0,stones:0,shop:null,unlimitedPacks:false};
 }
 function levelOf(s){return 1+Math.floor(s.xp/10)}
 function addPack(s,k,n=1){s.packs[k]=(s.packs[k]||0)+n}
+const packClaimInterval=60*60*1000;
+const unlimitedPackCode='1145141919810';
+function packCount(s,k){return s.unlimitedPacks&&pools.has(k)?Infinity:(s.packs[k]||0)}
+function nextPackClaim(s,k){return k in s.claims?s.claims[k]+packClaimInterval:0}
+function claimPack(s,k,now=Date.now()){
+ if(!pools.has(k))throw Error('未找到这个卡包');
+ if(now<nextPackClaim(s,k))throw Error('距离上次领取还未满一小时');
+ const quantity=k==='base'?10:1;
+ s.claims[k]=now;addPack(s,k,quantity);return quantity;
+}
+function redeemGift(s,input){
+ const code=input.trim();
+ if(code===unlimitedPackCode){
+  const already=Boolean(s.unlimitedPacks);
+  s.unlimitedPacks=true;
+  return {unlimited:true,already};
+ }
+ const id=canonicalId(code.replace(/^NEXUS-/i,''));
+ if(!charactersById.has(id))throw Error('未找到这个礼包码或角色代码');
+ if(s.gifts[id]||s.cards[id])throw Error('已经拥有这张卡');
+ s.gifts[id]=true;s.cards[id]={at:Date.now(),times:1};
+ return {id};
+}
 function recordDraw(s,kind,id){
  const card=charactersById.get(id),value=tierValue[card.rank],priorLevel=levelOf(s);
  const duplicate=Boolean(s.cards[id]);
- s.packs[kind]--;s.opens++;s.xp+=value;
+ if(!s.unlimitedPacks)s.packs[kind]--;
+ s.opens++;s.xp+=value;
  if(duplicate){s.duplicates++;s.stones+=value}
  else{s.cards[id]={at:Date.now(),times:0}}
  s.cards[id].times++;
@@ -71,7 +95,7 @@ function recordDraw(s,kind,id){
 }
 function drawPacks(s,kind,count){
  const pool=pools.get(kind);
- if(!pool||!Number.isSafeInteger(count)||count<1||count>(s.packs[kind]||0))throw Error('卡包库存不足');
+ if(!pool||!Number.isSafeInteger(count)||count<1||count>packCount(s,kind))throw Error('卡包库存不足');
  return Array.from({length:count},()=>recordDraw(s,kind,drawEdition(pool,levelOf(s))));
 }
 // Each local date advances to another member of every rarity's list. Use a
