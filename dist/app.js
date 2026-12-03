@@ -68,27 +68,42 @@ function playTone(rank){
   gain.gain.exponentialRampToValueAtTime(.0001,start+span);osc.start(start);osc.stop(start+span+.015);
  }
 }
-async function openPacks(n){
+function nextAvailablePack(){
+ if(packCount(player,selected)>0)return selected;
+ return Object.keys(player.packs).find(k=>pools.has(k)&&packCount(player,k)>0);
+}
+function enterOpening(){
+ view='opening';
+ render();
+}
+async function openPacks(n,k=selected){
  if(!enabled)await playerReady;
  if(busy)return;
- const k=selected,p=pools.get(k);
- if(!p||!packCount(player,k)){view='market';render();return}
+ const previousView=view;
  busy=true;prepareSound();
+ enterOpening();
  try{
-  const results=await update(s=>drawPacks(s,k,n));
+  const results=await update(s=>packCount(s,k)>=n?drawPacks(s,k,n):null);
+  if(view!=='opening')return;
+  if(!results){view=previousView;render();return}
+  selected=k;
   rolls=results;rollAt=0;resultOrigin='home';
   await showDraw(charactersById.get(results[0].id),k);
- }catch(e){errorMsg(e);render()}finally{busy=false}
+ }catch(e){if(view==='opening'){view=previousView;render()}errorMsg(e)}finally{busy=false}
 }
 async function showDraw(c,k,stillHere=()=>true){
  const base=charactersById.get(characterKey(c.id)),skip=t('跳过演出','Skip');
+ if(view!=='opening')enterOpening();
  try{
   const skipped=await NexusFX.open(pack(k),base.rank,{open:t('正在拆开卡包','Opening pack'),skip});
-  if(c.rank==='SP'&&!skipped&&stillHere()){
+  if(c.rank==='SP'&&!skipped&&view==='opening'&&stillHere()){
    await NexusFX.upgrade(NexusCard.render(base),NexusCard.render(c),{open:t('角色登场','Card reveal'),base:base.rank+' · '+base.name,sp:t('升罕 · SP 钻石切面','Upgraded · SP diamond'),skip});
   }
  }finally{
-  if(stillHere()){view='result';render();presentDraw(c)}
+  if(view==='opening'&&stillHere()){
+   view='result';render();presentDraw(c);
+   screen.querySelector('.resulttop>span')?.focus({preventScroll:true});
+  }
  }
 }
 function presentDraw(c){
@@ -113,6 +128,17 @@ function enlarge(c){
 function editionLink(id,caption){
  return '<button class="edition-link" data-inspect="'+text(id)+'">'+text(caption)+'</button>';
 }
+function drawActions(more){
+ const next=nextAvailablePack();
+ const alternate=!more&&next&&next!==selected;
+ let forward='';
+ if(more||next){
+  forward='<button class="next" '+(more?'data-next':'data-next data-pack="'+text(next)+'"')+'>'+
+   (more?t('下一张','Next card'):t('开启下一包','Open next pack'))+
+   (alternate?'<small>'+text(nameOf(next))+'</small>':'')+'</button>';
+ }
+ return '<div class="draw-actions">'+forward+'<button class="draw-home" data-back>'+t('返回主页','Return home')+'</button></div>';
+}
 function result(){
  const r=rolls[rollAt];if(!r){view='home';home();return}
  const c=charactersById.get(r.id),base=charactersById.get(characterKey(c.id)),fromPack=resultOrigin==='home',more=rollAt<rolls.length-1;
@@ -121,9 +147,10 @@ function result(){
  if(r.stones)receipt.push(t('祈愿石 +','Stones +')+r.stones);
  if(r.packsAwarded)receipt.push(t('升至 ','Reached Lv. ')+r.level+t(' 级 · 标准卡包 +',' · Packs +')+r.packsAwarded);
  const status=receipt.map(text).join(' · ');
- screen.innerHTML='<div class="resultview" data-finish="'+c.rank+'"><div class="resulttop"><button data-back>‹ '+t('返回','Back')+'</button><span class="'+(r.duplicate?'receipt':'')+'">'+status+(rolls.length>1?'　'+(rollAt+1)+' / '+rolls.length:'')+'</span><button class="heart" data-favorite="'+c.id+'" aria-label="收藏" aria-pressed="'+!!player.favorites[c.id]+'">'+(player.favorites[c.id]?'♥':'♡')+'</button></div>'+NexusCard.render(c)+
+ screen.innerHTML='<div class="resultview" data-finish="'+c.rank+'"><div class="resulttop">'+(fromPack?'':'<button data-back>‹ '+t('返回','Back')+'</button>')+'<span tabindex="-1" class="'+(r.duplicate?'receipt':'')+'">'+status+(rolls.length>1?'　'+(rollAt+1)+' / '+rolls.length:'')+'</span><button class="heart" data-favorite="'+c.id+'" aria-label="收藏" aria-pressed="'+!!player.favorites[c.id]+'">'+(player.favorites[c.id]?'♥':'♡')+'</button></div>'+NexusCard.render(c)+
  '<div class="shareline">'+(!fromPack?editionLink(other.id,other.rank==='SP'?t('查看 SP','View SP'):t('查看原始卡','View base card')):'')+'<button data-replay="'+c.id+'">'+t('重播开包','Replay')+'</button><button data-saveimage="'+c.id+'">'+t('保存卡图','Save PNG')+'</button></div>'+
- '<div class="shareline secondary"><button data-pixel="'+c.id+'">'+t('放大小人','Zoom sprite')+'</button><button data-rank="'+c.id+'">'+t('作品排名','Series ranking')+'</button><button data-source="'+c.id+'">'+t('资料来源','Source')+'</button>'+(player.cards[c.id]?'<button data-share="'+c.id+'">'+t('分享卡片','Share card')+'</button>':'')+'</div><button class="next" data-next>'+(fromPack?(more?t('下一张','Next card'):t('下一包','Next pack')):t('返回图鉴','Back to binder'))+'</button></div>';
+ '<div class="shareline secondary"><button data-pixel="'+c.id+'">'+t('放大小人','Zoom sprite')+'</button><button data-rank="'+c.id+'">'+t('作品排名','Series ranking')+'</button><button data-source="'+c.id+'">'+t('资料来源','Source')+'</button>'+(player.cards[c.id]?'<button data-share="'+c.id+'">'+t('分享卡片','Share card')+'</button>':'')+'</div>'+
+ (fromPack?'</div>'+drawActions(more):'<button class="next" data-next>'+t('返回图鉴','Back to binder')+'</button></div>');
  NexusCard.connect(screen.querySelector('.card'),()=>enlarge(c));
 }
 function atlas(){
@@ -234,12 +261,19 @@ function trophy(){
  screen.innerHTML='<section class="scroller"><h2>'+t('奖杯','Trophies')+'</h2><p class="sub">'+t('达成收藏目标，领取标准卡包奖励。','Reach collection milestones to earn packs.')+'</p>'+awards.map(([k,zh,en,goal,fn,n])=>{const done=player.trophies[k],v=fn(player);return '<div class="award"><span class="medal">'+(v>=goal?'🏆':'◇')+'</span><div><b>'+t(zh,en)+'</b><small>'+Math.min(v,goal)+' / '+goal+' · '+t('标准卡包','Basic packs')+' ×'+n+'</small></div><button class="claim" data-award="'+k+'" '+(done||v<goal?'disabled':'')+'>'+t(done?'已领取':v>=goal?'领取':'未达成',done?'Claimed':v>=goal?'Claim':'Locked')+'</button></div>'}).join('')+'</section>'
 }
 function render(){
+ const opening=view==='opening',drawing=view==='result'&&resultOrigin==='home';
+ document.body.classList.toggle('in-draw',opening||drawing);
+ dock.hidden=opening||drawing;
  const note=$('#session-status');
  if(note){
-  note.hidden=!temporaryProfile;
+  note.hidden=!temporaryProfile||opening||drawing;
   if(temporaryProfile)note.textContent=t('临时收藏模式 · 可正常开包，关闭页面后本次收藏会清空。','Temporary collection · You can open packs. Progress lasts for this session.');
  }
- document.querySelector('.world').classList.toggle('fresh',view==='home'&&!player.unlimitedPacks&&!player.opens&&!Object.keys(player.cards).length);renderDock();({home,atlas,trophy,market,result}[view]||home)()}
+ document.querySelector('.world').classList.toggle('fresh',view==='home'&&!player.unlimitedPacks&&!player.opens&&!Object.keys(player.cards).length);
+ if(opening){screen.replaceChildren();return}
+ if(!dock.hidden)renderDock();
+ ({home,atlas,trophy,market,result}[view]||home)();
+}
 function go(v){if(!pageLinks.some(l=>l[0]===v))return;view=v;location.hash=v;render()}
 function favorite(id){
  if(!player.cards[id]){tell(t('获得后可加入收藏','Collect this card first'));return}
@@ -275,7 +309,7 @@ async function dispatch(b){
  if('next' in d){
   if(resultOrigin==='atlas'){go('atlas');return}
   if(rollAt+1<rolls.length){busy=true;rollAt++;try{await showDraw(charactersById.get(rolls[rollAt].id),selected)}finally{busy=false}return}
-  if(!packCount(player,selected)){go('home');return}await openPacks(1);return
+  if(d.pack)await openPacks(1,d.pack);return
  }
  if('back' in d){go(resultOrigin);return}
  if(d.replay){
@@ -352,15 +386,14 @@ screen.addEventListener('pointerup',e=>{if(e.target.closest('[data-open]')&&e.cl
 screen.addEventListener('input',e=>{if(e.target.hasAttribute('data-booksearch')){bookQuery=e.target.value;bookPage=0;fillBinder()}if(e.target.hasAttribute('data-marketsearch')){marketQuery=e.target.value;fillOffers()}});
 screen.addEventListener('change',e=>{if(e.target.hasAttribute('data-bookseries')){bookSeries=e.target.value;bookPage=0;fillBinder()}if(e.target.hasAttribute('data-marketkind')){marketKind=e.target.value;fillOffers()}});
 function hashView(){const h=location.hash.slice(1);return pageLinks.some(l=>l[0]===h)?h:h==='collection'?'atlas':'home'}
-let demoHash='';
 async function replayFromLink(c,hash){
  await playerReady;
  if(location.hash!==hash||busy)return;
- demoHash=hash;busy=true;rolls=[{id:c.id}];rollAt=0;resultOrigin='atlas';
- try{await showDraw(c,'ip:'+c.work,()=>location.hash===hash)}finally{busy=false;demoHash=''}
+ busy=true;rolls=[{id:c.id}];rollAt=0;resultOrigin='atlas';
+ try{await showDraw(c,'ip:'+c.work,()=>location.hash===hash)}finally{busy=false}
 }
 function followLocation(){
- if(demoHash&&location.hash!==demoHash)NexusFX.stop();
+ if(view==='opening')NexusFX.stop();
  const hash=location.hash.slice(1);
  if(hash.startsWith('replay/')){
   let id;try{id=canonicalId(decodeURIComponent(hash.slice(7)))}catch{id=''}
