@@ -176,7 +176,12 @@ def surface(identifier, grade):
 class Artwork:
     def __init__(self, root, catalog):
         self.root = root
-        self.scenes = [data_url((root/'pixel'/f).read_bytes()) for f in catalog['scenes']]
+        self.scenes = []
+        for filename in catalog['scenes']:
+            with Image.open(root/'pixel'/filename) as image:
+                if image.size != (144, 76):
+                    raise ValueError(f'Unexpected landscape dimensions: {filename}, {image.size}')
+                self.scenes.append(image.convert('RGBA'))
         self.materials = {}
         for grade in FINISH:
             filename = 'SSR.png' if grade=='SR' else grade+'.png'
@@ -194,18 +199,19 @@ class Artwork:
 
     def image(self, row):
         if row[0] in self.named:
-            scene, stamp = self.named[row[0]], ''
-        else:
-            sheet, slot = divmod(row[6],256)
-            y, x = divmod(slot,16)
-            stamp = self.sheet(sheet).crop((12*x,12*y,12*x+12,12*y+12))
-            if not stamp.getbbox():
-                raise ValueError(f'Empty sprite for {row[0]}')
-            stamp = f'<image x="60" y="41.36" width="24" height="24" xlink:href="{image_data(stamp)}"/>'
-            scene = self.scenes[row[7]]
-        return ('<svg x="12" y="12" width="336" height="177.333" viewBox="0 0 144 76" '
-                'style="image-rendering:pixelated"><image width="144" height="76" '
-                f'xlink:href="{scene}"/>{stamp}</svg>')
+            return self.named[row[0]]
+        sheet, slot = divmod(row[6],256)
+        y, x = divmod(slot,16)
+        stamp = self.sheet(sheet).crop((12*x,12*y,12*x+12,12*y+12))
+        if not stamp.getchannel('A').getbbox():
+            raise ValueError(f'Empty sprite for {row[0]}')
+        background = self.scenes[row[7]]
+        picture = background.copy()
+        picture.alpha_composite(stamp.resize((24,24), Image.Resampling.NEAREST), (60,41))
+        footprint = (60,41,84,65)
+        if picture.crop(footprint).convert('RGB').tobytes() == background.crop(footprint).convert('RGB').tobytes():
+            raise ValueError(f'Sprite is indistinguishable from the landscape: {row[0]}')
+        return image_data(picture)
 
 
 def character_details(row, work):
@@ -283,7 +289,7 @@ def svg(row, work, grade, picture, material, counts=None, radii=None):
         f'<g clip-path="url(#edge)"><rect width="360" height="686" fill="url(#metal)"/><rect width="360" height="686" fill="url(#foil)" opacity=".48"/>',
         f'<rect x="3.5" y="3.5" width="353" height="679" rx="10.5" fill="none" stroke="{edge}" stroke-width=".8"/>',
         '<rect x="9" y="9" width="342" height="183.3" rx="9" fill="#302d3b"/>',
-        f'<g clip-path="url(#photo)">{picture}</g>',
+        f'<image id="character-scene" x="12" y="12" width="336" height="177.333" clip-path="url(#photo)" style="image-rendering:pixelated" xlink:href="{picture}"/>',
         '<rect x="12" y="164" width="336" height="25" fill="#231f2d" opacity=".12" clip-path="url(#photo)"/>',
         text(21,181,'NO. '+identifier.upper()+(' / SP' if grade=='SP' else ''),10,'#fffef3',700),
         f'<rect x="9" y="199" width="342" height="477" rx="8" fill="url(#paper)" stroke="#403738" stroke-width="2.4"/>',
@@ -338,6 +344,7 @@ def build(root, destination):
     art=Artwork(root,catalog)
     index=[]
     ids=set()
+    scene_hashes={}
     works=catalog['works']
     destination.parent.mkdir(parents=True,exist_ok=True)
     temporary=destination.with_suffix('.part')
@@ -353,6 +360,7 @@ def build(root, destination):
                 stem=folder+'/'+safe_filename(name)+' ['+identifier+']'
                 paths=[]
                 picture=art.image(row)
+                scene_hashes[identifier]=hashlib.sha256(picture.encode('ascii')).digest()
                 for grade in (native,'SP'):
                     path=stem+' '+grade+'.svg'
                     archive.writestr(path,svg(row,work,grade,picture,art.materials[grade],counts.get(identifier),radii.get(identifier)))
@@ -360,7 +368,7 @@ def build(root, destination):
                 index.append([identifier,name,native,row[5],*paths,row[10],row[11]])
             data=json.dumps({'works':works,'rows':index},ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
             archive.writestr('卡面索引.html',INDEX.replace('CATALOG',data,1))
-        validate(temporary,index)
+        validate(temporary,index,scene_hashes)
         temporary.replace(destination)
     except BaseException:
         temporary.unlink(missing_ok=True)
@@ -369,7 +377,7 @@ def build(root, destination):
           f'{len(works)} series, {destination.stat().st_size:,} bytes',flush=True)
 
 
-def validate(path,index):
+def validate(path,index,scene_hashes):
     expected={p for row in index for p in row[4:6]}
     if len(expected)!=len(index)*2:
         raise ValueError('Duplicate edition paths')
@@ -382,16 +390,22 @@ def validate(path,index):
             raise ValueError('Invalid CRC')
         for row in index:
             for kind,filename in zip((row[2],'SP'),row[4:6]):
-                if tested[kind] and row[0] not in NAMED_ART:
-                    continue
                 xmlroot=ElementTree.fromstring(archive.read(filename))
                 if xmlroot.attrib['data-grade']!=kind or xmlroot.attrib['data-edition']!=row[0]+(':sp' if kind=='SP' else ''):
                     raise ValueError('Mismatched card identity')
                 refs=[n.attrib.get('{http://www.w3.org/1999/xlink}href','') for n in xmlroot.iter('{http://www.w3.org/2000/svg}image')]
-                if len(refs)<2 or not all(url.startswith('data:image/png;base64,') for url in refs):
+                if len(refs)!=2 or not all(url.startswith('data:image/png;base64,') for url in refs):
                     raise ValueError('Missing embedded artwork')
+                scene=xmlroot.find(".//{http://www.w3.org/2000/svg}image[@id='character-scene']")
+                if scene is None:
+                    raise ValueError(f'Missing single character-and-landscape image in {filename}')
+                scene_url=scene.attrib['{http://www.w3.org/1999/xlink}href']
+                if hashlib.sha256(scene_url.encode('ascii')).digest()!=scene_hashes[row[0]]:
+                    raise ValueError(f'Unexpected composited image in {filename}')
                 for image in refs:
-                    with Image.open(io.BytesIO(base64.b64decode(image.split(',')[1]))) as im:
+                    with Image.open(io.BytesIO(base64.b64decode(image.split(',')[1],validate=True))) as im:
+                        if image==scene_url and (im.size!=(144,76) or im.format!='PNG'):
+                            raise ValueError(f'Invalid composited scene in {filename}')
                         im.verify()
                 tested[kind]+=1
     if set(tested)!=set(FINISH):

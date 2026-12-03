@@ -104,7 +104,7 @@ function result(){
  const status=!fromPack?'':r.duplicate?((r.newEdition?t('新版入册 · ','New edition · '):'')+t('旧角色 · 基础包 +1','Duplicate character · +1 basic pack')):t('首次获得','New character');
  screen.innerHTML='<div class="resultview" data-finish="'+c.rank+'"><div class="resulttop"><button data-back>‹ '+t('返回','Back')+'</button><span class="'+(r.duplicate?'receipt':'')+'">'+status+(rolls.length>1?'　'+(rollAt+1)+' / '+rolls.length:'')+'</span><button class="heart" data-favorite="'+c.id+'" aria-label="收藏" aria-pressed="'+!!player.favorites[c.id]+'">'+(player.favorites[c.id]?'♥':'♡')+'</button></div>'+NexusCard.render(c)+
  '<div class="shareline">'+(!fromPack?editionLink(other.id,other.rank==='SP'?t('查看 SP','View SP'):t('查看原始卡','View base card')):'')+'<button data-replay="'+c.id+'">'+t('重播开包','Replay')+'</button><button data-saveimage="'+c.id+'">'+t('保存卡图','Save PNG')+'</button></div>'+
- '<div class="shareline secondary"><button data-rank="'+c.id+'">'+t('作品排名','Series ranking')+'</button><button data-source="'+c.id+'">'+t('资料来源','Source')+'</button>'+(player.cards[c.id]?'<button data-share="'+c.id+'">'+t('分享卡片','Share card')+'</button>':'')+'</div><button class="next" data-next>'+(fromPack?(more?t('下一张','Next card'):t('下一包','Next pack')):t('返回图鉴','Back to binder'))+'</button></div>';
+ '<div class="shareline secondary"><button data-pixel="'+c.id+'">'+t('放大小人','Zoom sprite')+'</button><button data-rank="'+c.id+'">'+t('作品排名','Series ranking')+'</button><button data-source="'+c.id+'">'+t('资料来源','Source')+'</button>'+(player.cards[c.id]?'<button data-share="'+c.id+'">'+t('分享卡片','Share card')+'</button>':'')+'</div><button class="next" data-next>'+(fromPack?(more?t('下一张','Next card'):t('下一包','Next pack')):t('返回图鉴','Back to binder'))+'</button></div>';
  NexusCard.connect(screen.querySelector('.card'),()=>enlarge(c));
 }
 function atlas(){
@@ -212,6 +212,11 @@ async function dispatch(b){
   dialog(t('等级宝箱','Level chest'),'<p>'+t('每开 10 包升一级，每级获得一个基础包。','Every 10 packs earns a level and one basic pack.')+'</p><p>Lv. '+levelOf(player)+' · '+player.opens%10+' / 10</p><button class="claim" data-chestclaim '+(!pending?'disabled':'')+'>'+t('领取','Claim')+' ×'+pending+'</button>');return
  }
  if('chestclaim' in d){const n=await update(s=>{const earned=levelOf(s)-1,count=earned-(s.chestLevel||0);if(count<=0)throw Error('尚无奖励');addPack(s,'base',count);s.chestLevel=earned;return count});overlay.close();render();tell(t('基础包 +','Basic packs +')+n);return}
+ if(d.pixel){
+  const c=charactersById.get(d.pixel);
+  if(c)dialog(c.name+' · '+t('像素小人','Pixel character'),NexusPixel.closeup(c));
+  return;
+ }
  if(d.rank){const c=charactersById.get(d.rank),all=pools.get('ip:'+c.work),order=[...all].sort((a,b)=>b.importance-a.importance||a.name.localeCompare(b.name,'zh')),pos=1+all.filter(o=>o.importance>c.importance).length;dialog(t('作品评级排名','Series ranking'),'<p>'+text(c.name)+' · '+text(c.work)+' · '+t('并列第 ','Rank ')+pos+' / '+all.length+'</p><ol class="ranklist">'+order.slice(0,10).map(o=>'<li><span>'+String(1+all.filter(x=>x.importance>o.importance).length)+'</span>'+text(o.name)+'<b>'+o.rank+' '+o.importance+'</b></li>').join('')+'</ol>');return}
  if(d.source){const c=charactersById.get(d.source);dialog(t('角色资料','Character source'),'<p>'+text(c.name)+' · '+text(c.work)+'</p>'+(c.alias?'<p>'+t('别名　','Aliases　')+text(c.alias)+'</p>':'')+(c.series?.length?'<p>'+t('亦收录于　','Also appears in　')+text(c.series.join('、'))+'</p>':'')+(c.fans!=null&&c.media!=null&&!['bg43162','demon-tanjiro','bg3453','bg2010'].includes(characterKey(c.id))?'<p>'+t('雷达图标注档案原值。计数按对数刻度与全库最高值比较，评级分按百分制显示。','Radar labels show the recorded values. Counts use a logarithmic scale relative to the catalog maximum. Scores use a 100-point scale.')+'</p>':'')+'<p><a href="'+text(c.source)+'" target="_blank" rel="noopener">'+t('查看角色资料来源 ↗','Open character source ↗')+'</a></p>');return}
  if(d.share){share(d.share);return}

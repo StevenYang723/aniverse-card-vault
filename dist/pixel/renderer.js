@@ -1,64 +1,64 @@
 'use strict';
 const NexusPixel = (() => {
-  const { cards, sceneNames, size, grid } = NexusSprites;
-  const loaded = new Map();
+  const {cards,size,grid} = NexusSprites;
+  const {width,height,cols,rows,files,positions} = NexusFrames;
   const curated = {bg43162:'kasumi','demon-tanjiro':'tanjiro',bg3453:'conan',bg2010:'pikachu'};
-  const original = c => c.characterId || c.id;
-  function assets(c) {
-    const row = cards[original(c)];
-    if (!row) throw new Error('Missing pixel identity: ' + c.id);
-    const [index, sceneIndex] = row;
-    const slot = index % (grid * grid);
-    const sheet = Math.floor(index / (grid * grid));
+  const loaded = new Map();
+
+  function frame(c) {
+    const id = c.characterId || c.id;
+    if (curated[id]) {
+      return {src:'art/'+curated[id]+'.png', x:0, y:0, w:width, h:height};
+    }
+    const tile = cards[id][0];
+    const position = positions[tile];
+    const slot = position % (cols*rows);
     return {
-      sheet: 'pixel/atlas-' + String(sheet).padStart(3, '0') + '.png',
-      x: slot % grid,
-      y: Math.floor(slot / grid),
-      scene: 'pixel/' + sceneNames[sceneIndex]
+      src:'pixel/frames/'+files[Math.floor(position/(cols*rows))],
+      x:(slot%cols)*width, y:Math.floor(slot/cols)*height,
+      w:cols*width, h:rows*height
     };
   }
-  function figure(c) {
-    const sample=curated[original(c)];
-    if(sample)return '<span class="pixel-figure curated-thumb" aria-hidden="true" style="background-image:url(art/'+sample+'.png)"></span>';
-    const a = assets(c);
-    const vars = '--pixel-atlas:url(' + a.sheet + ');--pixel-x:' +
-      (100 * a.x / (grid - 1)) + '%;--pixel-y:' + (100 * a.y / (grid - 1)) + '%';
-    return '<span aria-hidden="true" class="pixel-figure" style="' + vars + '"></span>';
+
+  // A single raster contains the landscape and the character. The viewBox only
+  // selects a finished illustration; it never positions a separate character layer.
+  function crop(f,x,y,w,h,cssClass) {
+    const view = [f.x+x,f.y+y,w,h].join(' ');
+    return '<svg class="'+cssClass+'" width="'+w+'" height="'+h+'" viewBox="'+view+'" preserveAspectRatio="none" overflow="hidden" focusable="false" aria-hidden="true"><image width="'+f.w+'" height="'+f.h+'" href="'+f.src+'" xlink:href="'+f.src+'"/></svg>';
   }
   function scene(c) {
-    const sample=curated[original(c)];
-    if(sample)return '<img src="art/'+sample+'.png" alt="" draggable="false">';
-    const a = assets(c);
-    return '<span class="pixel-scene" aria-hidden="true" style="--pixel-landscape:url(' +
-      a.scene + ')">' + figure(c) + '</span>';
+    const f = frame(c);
+    if (f.w===width) return '<img class="pixel-scene" src="'+f.src+'" width="'+width+'" height="'+height+'" alt="" draggable="false">';
+    return crop(f,0,0,width,height,'pixel-scene');
+  }
+  function closeup(c) {
+    return crop(frame(c),55,36,34,34,'pixel-closeup');
+  }
+  function figure(c) {
+    const id = c.characterId || c.id;
+    if(curated[id])return crop(frame(c),56,36,32,32,'pixel-figure');
+    const tile = cards[id][0], cells = grid*grid, slot = tile%cells;
+    const sheet = 'pixel/atlas-'+String(Math.floor(tile/cells)).padStart(3,'0')+'.png';
+    return crop({src:sheet,x:0,y:0,w:grid*size,h:grid*size},
+      (slot%grid)*size,Math.floor(slot/grid)*size,size,size,'pixel-figure');
   }
   function load(url) {
     if (!loaded.has(url)) {
-      loaded.set(url, new Promise((resolve, reject) => {
+      loaded.set(url,new Promise((resolve,reject)=>{
         const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => { loaded.delete(url); reject(new Error('无法读取像素素材')); };
+        img.onload = ()=>resolve(img);
+        img.onerror = ()=>{loaded.delete(url);reject(new Error('无法读取像素插图'));};
         img.src = url;
       }));
     }
     return loaded.get(url);
   }
-  async function paint(ctx, c, x, y, w, h) {
-    const sample=curated[original(c)];
-    if(sample){
-      const frame=await load('art/'+sample+'.png');
-      ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(frame,x,y,w,h);ctx.restore();
-      return;
-    }
-    const a = assets(c);
-    const [portrait, landscape] = await Promise.all([load(a.sheet), load(a.scene)]);
+  async function paint(ctx,c,x,y,w,h) {
+    const f = frame(c), image = await load(f.src);
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(landscape, x, y, w, h);
-    ctx.translate(x, y);
-    ctx.scale(w / 144, h / 76);
-    ctx.drawImage(portrait, a.x * size, a.y * size, size, size, 60, 41.36, 24, 24);
+    ctx.drawImage(image,f.x,f.y,width,height,x,y,w,h);
     ctx.restore();
   }
-  return Object.freeze({ figure, scene, paint });
+  return Object.freeze({figure,scene,closeup,paint});
 })();
