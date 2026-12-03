@@ -16,7 +16,7 @@ function closeDialog(){if(overlay.close)overlay.close();else{overlay.removeAttri
 function errorMsg(e){dialog(t('操作未完成','Unable to finish'),'<p>'+text(e.message||t('请确认浏览器允许保存收藏。','Please allow local storage.'))+'</p>')}
 let channel=null;
 try{if(typeof BroadcastChannel==='function')channel=new BroadcastChannel('nexus-cards-profile')}catch{}
-if(channel)channel.onmessage=async()=>{if(!enabled||temporaryProfile)return;try{player=await readState();if(!busy)render()}catch{}};
+if(channel)channel.onmessage=async()=>{if(!enabled||temporaryProfile)return;try{player=await readState();if(!busy){render();syncPackExchange()}}catch{}};
 async function update(fn){
  await playerReady;
  const result=await change(fn);player=result.state;
@@ -153,14 +153,43 @@ function fillBinder(){
  $('#booklist').innerHTML=(rows||'<p class="empty">'+t('这里还没有角色。','No characters here yet.')+'</p>')+
  '<div class="paging"><button data-pg="-1" '+(bookPage===0?'disabled':'')+'>‹</button><b>'+(bookPage+1)+' / '+pages+'</b><button data-pg="1" '+(bookPage+1>=pages?'disabled':'')+'>›</button></div>'
 }
-function claimButton(k){
- if(player.unlimitedPacks)return '<button class="claim" data-usepack="'+text(k)+'">'+t('选用 ∞','Select ∞')+'</button>';
- const ready=Date.now()>=nextPackClaim(player,k);
- const caption=ready?(k==='base'?t('免费领取','Free claim'):t('领取','Claim')):t('已领取','Claimed');
- return '<button class="claim" data-claim="'+text(k)+'" '+(ready?'':'disabled')+'>'+caption+'</button>';
+function standardPackButton(){
+ if(player.unlimitedPacks)return '<button class="claim" data-usepack="base">'+t('选用 ∞','Select ∞')+'</button>';
+ const ready=Date.now()>=nextPackClaim(player,'base');
+ return '<button class="claim" data-claim="base" '+(ready?'':'disabled')+'>'+t(ready?'免费领取':'已领取',ready?'Free claim':'Claimed')+'</button>';
 }
 function offer(k){
- return '<div class="offer">'+pack(k)+'<strong>'+text(nameOf(k))+'</strong><small class="bookmeta">'+pools.get(k).length+' '+t('位角色','characters')+'</small>'+claimButton(k)+'</div>'
+ return '<button type="button" class="offer" data-exchange="'+text(k)+'" aria-haspopup="dialog">'+pack(k)+'<strong>'+text(nameOf(k))+'</strong><small class="bookmeta">'+pools.get(k).length+' '+t('位角色','characters')+'</small><span class="claim">'+t('兑换','Exchange')+'</span></button>';
+}
+function openPackExchange(k){
+ if(k==='base'||!pools.has(k))return;
+ dialog(t('兑换主题卡包','Exchange theme packs'),'<form class="pack-exchange" data-pack-exchange="'+text(k)+'"><div class="exchange-item"><strong>'+text(nameOf(k))+'</strong><span>'+t('1 个标准包兑 1 个主题包','1 standard pack per theme pack')+'</span></div><label>'+t('兑换数量','Quantity')+'<input name="quantity" type="number" inputmode="numeric" min="1" step="1" required value="1"></label><p class="exchange-cost" aria-live="polite"></p><div class="exchange-actions"><button type="button" data-close>'+t('取消','Cancel')+'</button><button class="claim" type="submit">'+t('确认兑换','Exchange')+'</button></div></form>');
+ syncPackExchange();
+}
+function syncPackExchange(){
+ const form=overlay.querySelector('[data-pack-exchange]');
+ if(!form||!overlay.hasAttribute('open'))return;
+ const quantity=form.elements.quantity.valueAsNumber,balance=packCount(player,'base');
+ const valid=Number.isSafeInteger(quantity)&&quantity>0;
+ const lines=[t('可用标准卡包 ','Standard packs available: ')+displayedCount(balance)];
+ if(valid){
+  lines.push(t('消耗 ','Spend ')+quantity+t(' 个标准包，获得 ',' standard packs for ')+quantity+t(' 个主题包。',' theme packs.'));
+  if(quantity>balance)lines.push(t('标准卡包不足','Not enough standard packs'));
+ }else{lines.push(t('请输入正整数','Enter a positive whole number'))}
+ form.querySelector('.exchange-cost').textContent=lines.join('　');
+ form.querySelector('[type="submit"]').disabled=!valid||quantity>balance||form.dataset.pending==='true';
+}
+async function submitPackExchange(form){
+ if(form.dataset.pending==='true')return;
+ const quantity=form.elements.quantity.valueAsNumber,k=form.dataset.packExchange;
+ form.dataset.pending='true';syncPackExchange();
+ try{
+  await update(s=>exchangeThemePacks(s,k,quantity));
+  closeDialog();selected=k;go('home');
+  tell(t('已兑换 ','Received ')+nameOf(k)+' ×'+quantity);
+ }finally{
+  delete form.dataset.pending;syncPackExchange();
+ }
 }
 function shopShelf(){
  const day=shopDay();
@@ -188,14 +217,13 @@ function scheduleShopRefresh(){
  const now=new Date(),midnight=new Date(now);
  midnight.setHours(24,0,0,0);
  let next=midnight.getTime();
- for(const k of Object.keys(player.claims)){
-  const ready=nextPackClaim(player,k);if(ready>now&&ready<next)next=ready;
- }
+ const ready=nextPackClaim(player,'base');
+ if(ready>now&&ready<next)next=ready;
  shopTimer=setTimeout(refreshShopTimes,Math.max(0,next-Date.now())+40);
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshShopTimes()});
 function market(){
- screen.innerHTML='<section class="scroller market-view">'+shopShelf()+'<h3>'+t('领取卡包','Free packs')+'</h3><div class="freebox"><span><b>'+t('标准卡包 ×10','Basic packs ×10')+'</b><small>'+t('每小时可免费领取一次','Refills every hour')+'</small></span>'+claimButton('base')+'</div><h3>'+t('分类卡包','Category packs')+'</h3><div class="marketgrid">'+['动漫','游戏','轻小说'].map(offer).join('')+'</div><h3>'+t('作品专属包','Series packs')+'</h3><p class="sub">'+t('每包 1 位该作品的角色，同版本重复卡可获得对应数量的祈愿石。','One character from the series. Duplicate editions grant stones.')+'</p><div class="toolbar"><input data-marketsearch value="'+text(marketQuery)+'" placeholder="'+t('搜索作品…','Search a series…')+'"><select data-marketkind aria-label="作品分类">'+['全部','动漫','游戏','轻小说'].map(k=>'<option '+(marketKind===k?'selected':'')+'>'+k+'</option>').join('')+'</select></div><div class="marketgrid" id="offers"></div></section>';fillOffers();scheduleShopRefresh()
+ screen.innerHTML='<section class="scroller market-view">'+shopShelf()+'<h3>'+t('领取卡包','Free packs')+'</h3><div class="freebox"><span><b>'+t('标准卡包 ×10','Basic packs ×10')+'</b><small>'+t('每小时可免费领取一次','Refills every hour')+'</small></span>'+standardPackButton()+'</div><h3>'+t('分类卡包兑换','Category pack exchange')+'</h3><div class="marketgrid">'+['动漫','游戏','轻小说'].map(offer).join('')+'</div><h3>'+t('作品专属包兑换','Series pack exchange')+'</h3><p class="sub">'+t('每包 1 位该作品的角色，同版本重复卡可获得对应数量的祈愿石。','One character from the series. Duplicate editions grant stones.')+'</p><div class="toolbar"><input data-marketsearch value="'+text(marketQuery)+'" placeholder="'+t('搜索作品…','Search a series…')+'"><select data-marketkind aria-label="作品分类">'+['全部','动漫','游戏','轻小说'].map(k=>'<option '+(marketKind===k?'selected':'')+'>'+k+'</option>').join('')+'</select></div><div class="marketgrid" id="offers"></div></section>';fillOffers();scheduleShopRefresh()
 }
 const franchiseSearch=new Map(franchises.map(w=>[w,normalized([w,...Object.keys(seriesRenames).filter(k=>seriesRenames[k]===w)].join('|'))]));
 function fillOffers(){$('#offers').innerHTML=franchises.filter(w=>franchiseSearch.get(w).includes(normalized(marketQuery))&&(marketKind==='全部'||seriesKind.get(w)===marketKind)).map(w=>offer('ip:'+w)).join('')||'<p class="empty">'+t('未找到作品','No matching series')+'</p>'}
@@ -264,7 +292,8 @@ async function dispatch(b){
  if(d.mode){bookMode=d.mode;bookPage=0;atlas();return}
  if(d.grade){grade=grade===d.grade?'':d.grade;bookPage=0;atlas();return}
  if(d.pg){bookPage+=Number(d.pg);fillBinder();$('.scroller').scrollTop=0;return}
- if(d.usepack&&pools.has(d.usepack)&&player.unlimitedPacks){selected=d.usepack;go('home');return}
+ if(d.exchange){await playerReady;openPackExchange(d.exchange);return}
+ if(d.usepack==='base'&&player.unlimitedPacks){selected=d.usepack;go('home');return}
  if(d.claim){
   const k=d.claim,n=await update(s=>claimPack(s,k));
   selected=k;go('home');tell(t('已领取 ','Received ')+nameOf(k)+' ×'+n);return
@@ -384,6 +413,11 @@ async function readCardImage(file){
  }
  throw Error(t('未找到角色代码，请导入本站保存的原始卡图。','No code found. Use the original exported PNG.'))
 }
+overlay.addEventListener('input',e=>{if(e.target.closest('[data-pack-exchange]'))syncPackExchange()});
+overlay.addEventListener('submit',e=>{
+ const form=e.target.closest('[data-pack-exchange]');if(!form)return;
+ e.preventDefault();submitPackExchange(form).catch(errorMsg);
+});
 overlay.addEventListener('close',()=>{if(!overlay.open&&overlay.querySelector('.enlarged'))$('#dialog-body').replaceChildren()});
 overlay.addEventListener('change',async e=>{
  if(e.target.id!=='gift-image')return;

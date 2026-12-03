@@ -10,7 +10,7 @@ const game = vm.createContext({ crypto: webcrypto });
 for (const file of ['catalog.js', 'series-keys.js', 'engine.js']) {
   vm.runInContext(fs.readFileSync(path.join(dist, file), 'utf8'), game);
 }
-const model = vm.runInContext('({tiers,roster,pools,tierChances,initialState,recordDraw,drawPacks,levelOf,dailyStock,buyDaily,shopDay,migrateEconomy,claimPack,nextPackClaim,packCount,redeemGift})', game);
+const model = vm.runInContext('({tiers,roster,pools,tierChances,initialState,recordDraw,drawPacks,levelOf,dailyStock,buyDaily,shopDay,migrateEconomy,claimPack,nextPackClaim,packCount,redeemGift,exchangeThemePacks})', game);
 
 test('level 58 matches the reference and every pool improves its rare-drop tail', () => {
   const rates = model.tierChances(model.roster, 58);
@@ -100,17 +100,39 @@ test('legacy rewards migrate once and gifts do not count as draws', () => {
 });
 
 
-test('each free pack has an independent one-hour claim time, including existing saves', () => {
+test('only standard packs refill hourly, including existing saves', () => {
   const s = model.initialState();
   const now = 8000000;
   s.claims.base = now - 3599999;
   assert.throws(() => model.claimPack(s, 'base', now));
   assert.equal(model.claimPack(s, 'base', now + 1), 10);
-  assert.equal(model.claimPack(s, '动漫', now + 1), 1);
-  assert.throws(() => model.claimPack(s, '动漫', now + 3600000));
-  assert.equal(model.claimPack(s, '动漫', now + 3600001), 1);
   assert.equal(s.packs.base, 20);
-  assert.throws(() => model.claimPack(s, 'invalid', now));
+  for (const k of ['动漫', 'ip:' + model.roster[0].work, 'invalid']) {
+    assert.throws(() => model.claimPack(s, k, now));
+  }
+});
+
+test('theme exchanges spend one standard pack per pack received and leave other currencies alone', () => {
+  const s = model.initialState();
+  const series = 'ip:' + model.roster[0].work;
+  s.claims['动漫'] = Date.now();
+  model.exchangeThemePacks(s, '动漫', 3);
+  assert.equal(s.packs.base, 7);
+  assert.equal(s.packs['动漫'], 4);
+  model.exchangeThemePacks(s, series, 7);
+  assert.equal(s.packs.base, 0);
+  assert.equal(s.packs[series], 7);
+  const snapshot = JSON.stringify(s);
+  for (const count of [1, 0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+    assert.throws(() => model.exchangeThemePacks(s, series, count));
+  }
+  for (const k of ['base', 'invalid']) assert.throws(() => model.exchangeThemePacks(s, k, 1));
+  assert.equal(JSON.stringify(s), snapshot);
+  assert.equal(s.xp + s.stones + s.opens, 0);
+  model.redeemGift(s, '1145141919810');
+  model.exchangeThemePacks(s, series, 10);
+  assert.equal(model.packCount(s, series), Infinity);
+  assert.equal(s.packs.base, 0);
 });
 
 test('unlimited packs persist for all pools and redemption is idempotent', () => {

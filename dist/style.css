@@ -35,3 +35,14 @@ dialog:not([open]){display:none}.dialog-fallback[open]{position:fixed;inset:50% 
 .wish-buy .claim{margin:0;padding:4px 8px;font-size:12px}.wish-buy button:disabled{opacity:.63}
 .resulttop>span{flex:1;min-width:0;text-align:center;text-wrap:balance;line-height:1.4}.resulttop>button{flex:none}
 @media(max-width:350px){.wish-offer{padding:7px}.wish-preview{gap:4px}.wish-buy{flex-wrap:wrap}.progress-strip{gap:5px}}
+
+button.offer{width:100%;font:inherit;color:inherit;cursor:pointer}
+button.offer:focus-visible{outline:2px solid #88612f;outline-offset:2px}
+.pack-exchange{display:grid;gap:14px}
+.exchange-item{display:grid;gap:3px;padding:9px 11px;background:#fffaf1;border:1px solid #d8cbb1;border-radius:8px}
+.exchange-item span{color:#6b5c48;font-size:14px}
+.pack-exchange label,.exchange-actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pack-exchange input{width:6rem}
+.pack-exchange .exchange-cost{margin:0;color:#594b39}
+.exchange-actions{justify-content:flex-end}
+.exchange-actions button{padding:6px 12px}

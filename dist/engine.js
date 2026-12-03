@@ -63,10 +63,20 @@ const unlimitedPackCode='1145141919810';
 function packCount(s,k){return s.unlimitedPacks&&pools.has(k)?Infinity:(s.packs[k]||0)}
 function nextPackClaim(s,k){return k in s.claims?s.claims[k]+packClaimInterval:0}
 function claimPack(s,k,now=Date.now()){
- if(!pools.has(k))throw Error('未找到这个卡包');
+ if(k!=='base')throw Error('主题卡包需使用标准卡包兑换');
  if(now<nextPackClaim(s,k))throw Error('距离上次领取还未满一小时');
- const quantity=k==='base'?10:1;
- s.claims[k]=now;addPack(s,k,quantity);return quantity;
+ s.claims[k]=now;addPack(s,k,10);return 10;
+}
+function exchangeThemePacks(s,k,quantity){
+ if(k==='base'||!pools.has(k))throw Error('请选择有效的主题卡包');
+ if(!Number.isSafeInteger(quantity)||quantity<1)throw Error('兑换数量须为正整数');
+ if(quantity>packCount(s,'base'))throw Error('标准卡包不足');
+ if(!s.unlimitedPacks){
+  const total=packCount(s,k)+quantity;
+  if(!Number.isSafeInteger(total))throw Error('超出库存上限');
+  s.packs.base-=quantity;s.packs[k]=total;
+ }
+ return quantity;
 }
 function redeemGift(s,input){
  const code=input.trim();
