@@ -46,3 +46,24 @@ button.offer:focus-visible{outline:2px solid #88612f;outline-offset:2px}
 .pack-exchange .exchange-cost{margin:0;color:#594b39}
 .exchange-actions{justify-content:flex-end}
 .exchange-actions button{padding:6px 12px}
+
+/* The card scrolls independently of the draw controls on short screens. */
+.in-draw .world{min-height:0;padding-top:env(safe-area-inset-top)}
+.in-draw #dock,.in-draw #toast{display:none}
+.in-draw .resultview{flex:1;height:auto;overscroll-behavior:contain}
+.in-draw .resulttop{position:relative;justify-content:center}
+.in-draw .resulttop>span{padding-inline:38px}
+.in-draw .resulttop .heart{position:absolute;right:6px}
+.draw-actions{
+ display:flex;align-items:stretch;justify-content:center;gap:9px;flex:none;
+ width:min(100%,420px);align-self:center;
+ padding:8px 4px max(10px,env(safe-area-inset-bottom));
+}
+.draw-actions button{min-height:46px;margin:0;font-size:14px}
+.draw-actions .next{width:auto;flex:1}
+.draw-actions .next small{display:block;letter-spacing:0;font-size:12px;overflow-wrap:anywhere}
+.draw-home{
+ padding:8px 18px;border:1px solid #a99d8b;border-radius:22px;
+ background:#faf7ef;color:#423849;font-weight:650;
+}
+.draw-home:only-child{width:min(100%,310px)}
