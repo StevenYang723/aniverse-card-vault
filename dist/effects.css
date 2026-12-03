@@ -84,3 +84,9 @@
 @keyframes diamond-orbit{from{transform:translate(-50%,-50%) rotate(45deg) scale(.69);opacity:.9}to{transform:translate(-50%,-50%) rotate(50deg) scale(1.5);opacity:0}}
 @media(max-height:470px){.diamond-upgrade{gap:4px}.diamond-stage{width:min(60vw,calc((100dvh - 47px)/1.93))}.diamond-upgrade .skip-cinema{bottom:10px}}
 @media(prefers-reduced-motion:reduce){.diamond-upgrade *,.diamond-upgrade *:before,.diamond-upgrade *:after{animation:none!important;transition:none!important}.diamond-upgrade .diamond-orbit,.diamond-upgrade .diamond-dust,.diamond-upgrade .diamond-scan{display:none}.diamond-upgrade .diamond-aura{opacity:.16}}
+
+.opening-veil .ten-feature{
+ position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;padding:12px 12px 70px;
+ background:radial-gradient(ellipse at 50% 40%,var(--fx-ink),#352e41 72%);
+}
+.ten-feature .card.paper-card{width:min(72vw,calc((100dvh - 92px)/1.93),320px);min-width:0;margin:0}
