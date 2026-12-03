@@ -60,7 +60,15 @@ function levelOf(s){return 1+Math.floor(s.xp/10)}
 function addPack(s,k,n=1){s.packs[k]=(s.packs[k]||0)+n}
 const packClaimInterval=60*60*1000;
 const unlimitedPackCode='1145141919810';
-function packCount(s,k){return s.unlimitedPacks&&pools.has(k)?Infinity:(s.packs[k]||0)}
+const spPackPrice=1000;
+function isSpPack(k){return typeof k==='string'&&k.startsWith('sp:')}
+function packPool(k){return pools.get(isSpPack(k)?'ip:'+k.slice(3):k)}
+function packCount(s,k){return s.unlimitedPacks&&packPool(k)?Infinity:(s.packs[k]||0)}
+function stoneBalance(s){return s.unlimitedPacks?Infinity:s.stones}
+function spendStones(s,cost){
+ if(stoneBalance(s)<cost)throw Error('祈愿石不足');
+ if(!s.unlimitedPacks)s.stones-=cost;
+}
 function nextPackClaim(s,k){return k in s.claims?s.claims[k]+packClaimInterval:0}
 function claimPack(s,k,now=Date.now()){
  if(k!=='base')throw Error('主题卡包需使用标准卡包兑换');
@@ -76,6 +84,16 @@ function exchangeThemePacks(s,k,quantity){
   if(!Number.isSafeInteger(total))throw Error('超出库存上限');
   s.packs.base-=quantity;s.packs[k]=total;
  }
+ return quantity;
+}
+function exchangeSpPacks(s,k,quantity){
+ if(!isSpPack(k)||!packPool(k))throw Error('请选择有效的作品 SP 必出包');
+ const cost=quantity*spPackPrice;
+ if(!Number.isSafeInteger(quantity)||quantity<1||!Number.isSafeInteger(cost))throw Error('兑换数量无效');
+ const total=(s.packs[k]||0)+quantity;
+ if(!Number.isSafeInteger(total))throw Error('超出库存上限');
+ spendStones(s,cost);
+ s.packs[k]=total;
  return quantity;
 }
 function redeemGift(s,input){
@@ -104,9 +122,12 @@ function recordDraw(s,kind,id){
  return {id,duplicate,xp:value,stones:duplicate?value:0,packsAwarded,level:levelOf(s)};
 }
 function drawPacks(s,kind,count){
- const pool=pools.get(kind);
+ const pool=packPool(kind);
  if(!pool||!Number.isSafeInteger(count)||count<1||count>packCount(s,kind))throw Error('卡包库存不足');
- return Array.from({length:count},()=>recordDraw(s,kind,drawEdition(pool,levelOf(s))));
+ return Array.from({length:count},()=>{
+  const id=isSpPack(kind)?specialId(pool[randomInt(pool.length)].id):drawEdition(pool,levelOf(s));
+  return recordDraw(s,kind,id);
+ });
 }
 // Each local date advances to another member of every rarity's list. Use a
 // coprime stride to visit every edition before repeating in that slot.
@@ -132,9 +153,9 @@ function buyDaily(s,id,shownDay){
  const offer=dailyStock(day).find(c=>c.id===id);
  if(!offer)throw Error('今日没有这张卡');
  if(s.cards[id]||(s.shop?.day===day&&s.shop.sold.includes(id)))throw Error('已收录这张卡');
- if(s.stones<offer.price)throw Error('祈愿石不足');
+ spendStones(s,offer.price);
  if(s.shop?.day!==day)s.shop={day,sold:[]};
- s.stones-=offer.price;s.shop.sold.push(id);s.cards[id]={at:Date.now(),times:1};
+ s.shop.sold.push(id);s.cards[id]={at:Date.now(),times:1};
  return offer;
 }
 function migrateEconomy(s){

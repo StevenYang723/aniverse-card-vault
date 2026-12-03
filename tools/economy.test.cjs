@@ -10,7 +10,7 @@ const game = vm.createContext({ crypto: webcrypto });
 for (const file of ['catalog.js', 'series-keys.js', 'engine.js']) {
   vm.runInContext(fs.readFileSync(path.join(dist, file), 'utf8'), game);
 }
-const model = vm.runInContext('({tiers,roster,pools,tierChances,initialState,recordDraw,drawPacks,levelOf,dailyStock,buyDaily,shopDay,migrateEconomy,claimPack,nextPackClaim,packCount,redeemGift,exchangeThemePacks})', game);
+const model = vm.runInContext('({tiers,roster,pools,tierChances,initialState,recordDraw,drawPacks,levelOf,dailyStock,buyDaily,shopDay,migrateEconomy,claimPack,nextPackClaim,packCount,redeemGift,exchangeThemePacks,exchangeSpPacks,stoneBalance})', game);
 
 test('level 58 matches the reference and every pool improves its rare-drop tail', () => {
   const rates = model.tierChances(model.roster, 58);
@@ -158,4 +158,56 @@ test('unlimited packs persist for all pools and redemption is idempotent', () =>
   assert.equal(model.redeemGift(fresh, 'NEXUS-' + id).id, id);
   assert.throws(() => model.redeemGift(fresh, 'NEXUS-' + id));
   assert(!fresh.unlimitedPacks);
+});
+
+test('SP packs cost 1000 stones each and every edition belongs to the chosen series', () => {
+  for (const [key, pool] of model.pools) {
+    if (!key.startsWith('ip:')) continue;
+    const kind = 'sp:' + key.slice(3);
+    const state = model.initialState();
+    state.stones = 10000;
+    model.exchangeSpPacks(state, kind, 10);
+    assert.equal(state.stones, 0);
+    assert.equal(state.packs.base, 10);
+    assert.equal(state.packs[kind], 10);
+    assert.equal(state.opens, 0);
+    const allowed = new Set(pool.map(c => c.id + ':sp'));
+    const results = model.drawPacks(state, kind, 10);
+    assert.equal(results.length, 10);
+    assert(results.every(r => allowed.has(r.id) && r.xp === 6 && r.stones === (r.duplicate ? 6 : 0)));
+    assert.equal(state.xp, 60);
+    assert.equal(state.packs[kind], 0);
+    assert.throws(() => model.drawPacks(state, kind, 1));
+  }
+});
+
+test('an unaffordable or invalid guaranteed pack exchange never changes the wallet or inventory', () => {
+  const state = model.initialState(), kind = 'sp:' + model.roster[0].work;
+  state.stones = 999;
+  const before = JSON.stringify(state);
+  assert.throws(() => model.exchangeSpPacks(state, kind, 1), /祈愿石不足/);
+  for (const quantity of [-1, 0, .5, Infinity, Number.MAX_SAFE_INTEGER])
+    assert.throws(() => model.exchangeSpPacks(state, kind, quantity));
+  for (const wrong of ['sp:invalid', 'base', '动漫', 'ip:' + model.roster[0].work])
+    assert.throws(() => model.exchangeSpPacks(state, wrong, 1));
+  assert.throws(() => model.exchangeThemePacks(state, kind, 1));
+  assert.equal(JSON.stringify(state), before);
+});
+
+test('the gift unlocks both currencies for new and previously redeemed saves', () => {
+  const kind = 'sp:' + model.roster[0].work;
+  for (const previouslyRedeemed of [false, true]) {
+    const state = model.initialState();
+    state.unlimitedPacks = previouslyRedeemed;
+    if (!previouslyRedeemed) model.redeemGift(state, '1145141919810');
+    const saved = JSON.parse(JSON.stringify(state));
+    assert.equal(model.stoneBalance(saved), Infinity);
+    model.exchangeSpPacks(saved, kind, 1);
+    model.buyDaily(saved, model.dailyStock(model.shopDay())[0].id, model.shopDay());
+    assert.equal(model.stoneBalance(saved), Infinity);
+    assert.equal(saved.stones, 0);
+    assert.equal(model.packCount(saved, kind), Infinity);
+    assert(model.drawPacks(saved, kind, 10).every(r => r.id.endsWith(':sp')));
+    assert.equal(model.stoneBalance(JSON.parse(JSON.stringify(saved))), Infinity);
+  }
 });
