@@ -10,6 +10,7 @@ let lang=getPref('nexus-lang','zh'),sound=getPref('nexus-sound','off')==='on';
 const t=(zh,en)=>lang==='en'?en:zh;
 let player=initialState(),view='home',selected='base',busy=false,rolls=[],rollAt=0,resultOrigin='home',bookMode='all',bookPage=0,bookQuery='',grade='',marketQuery='',marketKind='全部',bookSeries='',noticeTimer,audioCtx;
 let enabled=false;
+let seriesPackType='ip';
 const tenPackCount=10;
 function tell(msg){clearTimeout(noticeTimer);$('#toast').textContent=msg;noticeTimer=setTimeout(()=>$('#toast').textContent='',2500)}
 function dialog(title,body){$('#dialog-body').innerHTML='<button class="x" data-close aria-label="关闭">×</button><h2>'+text(title)+'</h2>'+body;if(!overlay.hasAttribute('open')){if(overlay.showModal)overlay.showModal();else{overlay.classList.add('dialog-fallback');overlay.setAttribute('open','')}}}
@@ -27,14 +28,15 @@ async function update(fn){
 function nameOf(k){
  if(k==='base')return t('标准卡包','Basic Pack');
  if(k.startsWith('ip:'))return k.slice(3);
+ if(isSpPack(k))return k.slice(3)+t(' · SP 必出包',' · Guaranteed SP');
  return {'动漫':t('动漫卡包','Anime Pack'),'游戏':t('游戏卡包','Game Pack'),'轻小说':t('轻小说卡包','Novel Pack')}[k]||k
 }
 function tex(k){return ({base:'base','动漫':'anime','游戏':'game','轻小说':'novel'})[k]||'ip'}
 function pack(k,large=false){
- const p=pools.get(k),type=tex(k),emblem={'动漫':'映','轻小说':'文','游戏':'游'};
- const art=k==='base'?'<img src="assets/earth.webp" alt="">':k.startsWith('ip:')&&p?portrait(p[0],'pack-face'):'<span class="emblem">'+emblem[k]+'</span>';
+ const p=packPool(k),type=tex(k),guaranteed=isSpPack(k),emblem={'动漫':'映','轻小说':'文','游戏':'游'};
+ const art=k==='base'?'<img src="assets/earth.webp" alt="">':(k.startsWith('ip:')||guaranteed)&&p?portrait(p[0],'pack-face'):'<span class="emblem">'+emblem[k]+'</span>';
  const tag=large?'button':'div';
- return '<'+tag+' class="pouch '+(large?'big-pouch':'')+'" '+(large?'data-open aria-label="'+text(t('点击开包，或向右滑动封口','Open pack, or drag seal right'))+'"':'')+' style="--foil:url(assets/foil-'+type+'.webp)"><span class="ticket">'+t('1 张','1 card')+'</span><span class="art">'+art+'</span><span class="packname"><b>'+text(nameOf(k))+'</b></span><span class="mini-tiers">'+tiers.map(g=>'<i class="'+g+'">'+g+'</i>').join('')+'</span></'+tag+'>'
+ return '<'+tag+' class="pouch '+(large?'big-pouch ':'')+(guaranteed?'sp-pouch':'')+'" '+(large?'data-open aria-label="'+text(t('点击开包，或向右滑动封口','Open pack, or drag seal right'))+'"':'')+' style="--foil:url(assets/foil-'+type+'.webp)"><span class="ticket">'+(guaranteed?'SP':t('1 张','1 card'))+'</span><span class="art">'+art+'</span><span class="packname"><b>'+text(nameOf(k))+'</b></span><span class="mini-tiers">'+(guaranteed?['SP']:tiers).map(g=>'<i class="'+g+'">'+g+'</i>').join('')+'</span></'+tag+'>'
 }
 function portrait(c,cls=''){return '<span class="pixel-mount '+cls+'" role="img" aria-label="'+text(c.name)+'">'+NexusPixel.figure(c)+'</span>'}
 const pageLinks=[['home','home','主页','Home'],['atlas','book','图鉴','Binder'],['trophy','cup','奖杯','Trophies'],['market','market','商店','Shop']];
@@ -43,7 +45,7 @@ function renderDock(){
 }
 function displayedCount(n){return n===Infinity?'∞':n}
 function home(){
- const inStock=Array.from(new Set([...Object.keys(player.packs),selected])).filter(k=>pools.has(k)&&packCount(player,k)>0);
+ const inStock=Array.from(new Set([...Object.keys(player.packs),selected])).filter(k=>packPool(k)&&packCount(player,k)>0);
  if(!inStock.includes(selected))selected=inStock[0]||'base';
  const level=levelOf(player),balance=packCount(player,selected);
  screen.innerHTML='<div class="intro"><h1><span>1 in</span> '+roster.length.toLocaleString('en-US')+'</h1><p>'+t('每位角色各有一张原始卡和一张 SP。','Every character has a base card and an SP.')+'</p></div>'+
@@ -72,7 +74,7 @@ function playTone(rank){
 }
 function nextAvailablePack(){
  if(packCount(player,selected)>0)return selected;
- return Object.keys(player.packs).find(k=>pools.has(k)&&packCount(player,k)>0);
+ return Object.keys(player.packs).find(k=>packPool(k)&&packCount(player,k)>0);
 }
 function enterOpening(){
  view='opening';
@@ -231,32 +233,35 @@ function standardPackButton(){
  return '<button class="claim" data-claim="base" '+(ready?'':'disabled')+'>'+t(ready?'免费领取':'已领取',ready?'Free claim':'Claimed')+'</button>';
 }
 function offer(k){
- return '<button type="button" class="offer" data-exchange="'+text(k)+'" aria-haspopup="dialog">'+pack(k)+'<strong>'+text(nameOf(k))+'</strong><small class="bookmeta">'+pools.get(k).length+' '+t('位角色','characters')+'</small><span class="claim">'+t('兑换','Exchange')+'</span></button>';
+ return '<button type="button" class="offer" data-exchange="'+text(k)+'" aria-haspopup="dialog">'+pack(k)+'<strong>'+text(nameOf(k))+'</strong><small class="bookmeta">'+packPool(k).length+' '+t('位角色','characters')+'</small><span class="claim">'+t('兑换','Exchange')+'</span></button>';
 }
 function openPackExchange(k){
- if(k==='base'||!pools.has(k))return;
- dialog(t('兑换主题卡包','Exchange theme packs'),'<form class="pack-exchange" data-pack-exchange="'+text(k)+'"><div class="exchange-item"><strong>'+text(nameOf(k))+'</strong><span>'+t('1 个标准包兑 1 个主题包','1 standard pack per theme pack')+'</span></div><label>'+t('兑换数量','Quantity')+'<input name="quantity" type="number" inputmode="numeric" min="1" step="1" required value="1"></label><p class="exchange-cost" aria-live="polite"></p><div class="exchange-actions"><button type="button" data-close>'+t('取消','Cancel')+'</button><button class="claim" type="submit">'+t('确认兑换','Exchange')+'</button></div></form>');
+ if(k==='base'||!packPool(k))return;
+ const sp=isSpPack(k);
+ const terms=sp?spPackPrice+t(' 祈愿石 / 包，每包必出本作品 1 张 SP。',' stones per pack. Always one SP from this series.'):t('1 个标准包兑 1 个主题包','1 standard pack per theme pack');
+ dialog(sp?t('兑换 SP 必出包','Redeem guaranteed SP packs'):t('兑换主题卡包','Exchange theme packs'),'<form class="pack-exchange" data-pack-exchange="'+text(k)+'"><div class="exchange-item"><strong>'+text(nameOf(k))+'</strong><span>'+terms+'</span></div><label>'+t('兑换数量','Quantity')+'<input name="quantity" type="number" inputmode="numeric" min="1" step="1" required value="1"></label><p class="exchange-cost" aria-live="polite"></p><div class="exchange-actions"><button type="button" data-close>'+t('取消','Cancel')+'</button><button class="claim" type="submit">'+t('确认兑换','Exchange')+'</button></div></form>');
  syncPackExchange();
 }
 function syncPackExchange(){
  const form=overlay.querySelector('[data-pack-exchange]');
  if(!form||!overlay.hasAttribute('open'))return;
- const quantity=form.elements.quantity.valueAsNumber,balance=packCount(player,'base');
- const valid=Number.isSafeInteger(quantity)&&quantity>0;
- const lines=[t('可用标准卡包 ','Standard packs available: ')+displayedCount(balance)];
+ const quantity=form.elements.quantity.valueAsNumber,sp=isSpPack(form.dataset.packExchange);
+ const balance=sp?stoneBalance(player):packCount(player,'base'),cost=quantity*(sp?spPackPrice:1);
+ const valid=Number.isSafeInteger(quantity)&&quantity>0&&Number.isSafeInteger(cost);
+ const lines=[(sp?t('可用祈愿石 ','Wish stones available: '):t('可用标准卡包 ','Standard packs available: '))+displayedCount(balance)];
  if(valid){
-  lines.push(t('消耗 ','Spend ')+quantity+t(' 个标准包，获得 ',' standard packs for ')+quantity+t(' 个主题包。',' theme packs.'));
-  if(quantity>balance)lines.push(t('标准卡包不足','Not enough standard packs'));
+  lines.push(t('消耗 ','Spend ')+cost+(sp?t(' 祈愿石，获得 ',' wish stones for '):t(' 个标准包，获得 ',' standard packs for '))+quantity+(sp?t(' 个 SP 必出包。',' guaranteed SP packs.'):t(' 个主题包。',' theme packs.')));
+  if(cost>balance)lines.push(sp?t('祈愿石不足','Not enough wish stones'):t('标准卡包不足','Not enough standard packs'));
  }else{lines.push(t('请输入正整数','Enter a positive whole number'))}
  form.querySelector('.exchange-cost').textContent=lines.join('　');
- form.querySelector('[type="submit"]').disabled=!valid||quantity>balance||form.dataset.pending==='true';
+ form.querySelector('[type="submit"]').disabled=!valid||cost>balance||form.dataset.pending==='true';
 }
 async function submitPackExchange(form){
  if(form.dataset.pending==='true')return;
  const quantity=form.elements.quantity.valueAsNumber,k=form.dataset.packExchange;
  form.dataset.pending='true';syncPackExchange();
  try{
-  await update(s=>exchangeThemePacks(s,k,quantity));
+  await update(s=>isSpPack(k)?exchangeSpPacks(s,k,quantity):exchangeThemePacks(s,k,quantity));
   closeDialog();selected=k;go('home');
   tell(t('已兑换 ','Received ')+nameOf(k)+' ×'+quantity);
  }finally{
@@ -265,12 +270,15 @@ async function submitPackExchange(form){
 }
 function shopShelf(){
  const day=shopDay();
+ const balance=stoneBalance(player);
  const rows=dailyStock(day).map(({id,rank,price})=>{
   const c=charactersById.get(id),owned=Boolean(player.cards[id]);
-  const caption=owned?t('已收录','Owned'):player.stones<price?t('余额不足','Need stones'):t('兑换','Redeem');
-  return '<article class="wish-offer"><button class="wish-preview" data-preview="'+text(id)+'" aria-label="'+text(c.name+' '+rank)+'"><span class="wish-icon">'+portrait(c)+'</span><span class="wish-caption"><b class="badge '+rank+'">'+rank+'</b><strong>'+text(c.name)+'</strong><small>'+text(c.work)+'</small></span></button><div class="wish-buy"><span>◇ '+price+' '+t('祈愿石','stones')+'</span><button class="claim" data-buy="'+text(id)+'" data-day="'+day+'" '+(owned||player.stones<price?'disabled':'')+'>'+caption+'</button></div></article>';
+  const caption=owned?t('已收录','Owned'):balance<price?t('余额不足','Need stones'):t('兑换','Redeem');
+  return '<article class="wish-offer"><button class="wish-preview" data-preview="'+text(id)+'" aria-label="'+text(c.name+' '+rank)+'"><span class="wish-icon">'+portrait(c)+'</span><span class="wish-caption"><b class="badge '+rank+'">'+rank+'</b><strong>'+text(c.name)+'</strong><small>'+text(c.work)+'</small></span></button><div class="wish-buy"><span>◇ '+price+' '+t('祈愿石','stones')+'</span><button class="claim" data-buy="'+text(id)+'" data-day="'+day+'" '+(owned||balance<price?'disabled':'')+'>'+caption+'</button></div></article>';
  }).join('');
- return '<div class="shop-heading"><div><h2>'+t('祈愿商店','Wish shop')+'</h2><small>'+t('每日 00:00 按本地时间刷新','Refreshes at local midnight')+'</small></div><span class="stone-balance">◇ '+player.stones+' '+t('祈愿石','stones')+'</span></div><div class="wish-grid">'+rows+'</div>';
+ return '<div class="shop-heading"><div><h2>'+t('祈愿商店','Wish shop')+'</h2><small>'+t('每日 00:00 按本地时间刷新','Refreshes at local midnight')+'</small></div><span class="stone-balance">◇ '+displayedCount(balance)+' '+t('祈愿石','stones')+'</span></div>'+
+ '<div class="freebox sp-shop-offer"><i class="sp-seal" aria-hidden="true">SP</i><span><b>'+t('作品 SP 必出包','Guaranteed series SP')+'</b><small>'+spPackPrice+t(' 祈愿石 / 包',' wish stones per pack')+'</small></span><button class="claim" data-sp-shortcut>'+t('选择作品','Choose series')+'</button></div>'+
+ '<div class="wish-grid">'+rows+'</div>';
 }
 let shopTimer;
 function refreshShopTimes(){
@@ -295,10 +303,16 @@ function scheduleShopRefresh(){
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshShopTimes()});
 function market(){
- screen.innerHTML='<section class="scroller market-view">'+shopShelf()+'<h3>'+t('领取卡包','Free packs')+'</h3><div class="freebox"><span><b>'+t('标准卡包 ×10','Basic packs ×10')+'</b><small>'+t('每小时可免费领取一次','Refills every hour')+'</small></span>'+standardPackButton()+'</div><h3>'+t('分类卡包兑换','Category pack exchange')+'</h3><div class="marketgrid">'+['动漫','游戏','轻小说'].map(offer).join('')+'</div><h3>'+t('作品专属包兑换','Series pack exchange')+'</h3><p class="sub">'+t('每包 1 位该作品的角色，同版本重复卡可获得对应数量的祈愿石。','One character from the series. Duplicate editions grant stones.')+'</p><div class="toolbar"><input data-marketsearch value="'+text(marketQuery)+'" placeholder="'+t('搜索作品…','Search a series…')+'"><select data-marketkind aria-label="作品分类">'+['全部','动漫','游戏','轻小说'].map(k=>'<option '+(marketKind===k?'selected':'')+'>'+k+'</option>').join('')+'</select></div><div class="marketgrid" id="offers"></div></section>';fillOffers();scheduleShopRefresh()
+ screen.innerHTML='<section class="scroller market-view">'+shopShelf()+'<h3>'+t('领取卡包','Free packs')+'</h3><div class="freebox"><span><b>'+t('标准卡包 ×10','Basic packs ×10')+'</b><small>'+t('每小时可免费领取一次','Refills every hour')+'</small></span>'+standardPackButton()+'</div><h3>'+t('分类卡包兑换','Category pack exchange')+'</h3><div class="marketgrid">'+['动漫','游戏','轻小说'].map(offer).join('')+'</div><h3 id="series-pack-heading" tabindex="-1">'+t('作品专属包兑换','Series pack exchange')+'</h3><div class="switch"><button data-series-pack="ip">'+t('普通作品包','Series packs')+'</button><button data-series-pack="sp">'+t('SP 必出包','Guaranteed SP')+'</button></div><p class="sub" id="series-pack-terms"></p><div class="toolbar"><input data-marketsearch value="'+text(marketQuery)+'" placeholder="'+t('搜索作品…','Search a series…')+'"><select data-marketkind aria-label="作品分类">'+['全部','动漫','游戏','轻小说'].map(k=>'<option '+(marketKind===k?'selected':'')+'>'+k+'</option>').join('')+'</select></div><div class="marketgrid" id="offers"></div></section>';fillOffers();scheduleShopRefresh()
 }
 const franchiseSearch=new Map(franchises.map(w=>[w,normalized([w,...Object.keys(seriesRenames).filter(k=>seriesRenames[k]===w)].join('|'))]));
-function fillOffers(){$('#offers').innerHTML=franchises.filter(w=>franchiseSearch.get(w).includes(normalized(marketQuery))&&(marketKind==='全部'||seriesKind.get(w)===marketKind)).map(w=>offer('ip:'+w)).join('')||'<p class="empty">'+t('未找到作品','No matching series')+'</p>'}
+function fillOffers(){
+ for(const button of screen.querySelectorAll('[data-series-pack]')){
+  const active=button.dataset.seriesPack===seriesPackType;
+  button.classList.toggle('on',active);button.setAttribute('aria-pressed',String(active));
+ }
+ $('#series-pack-terms').textContent=seriesPackType==='sp'?spPackPrice+t(' 祈愿石兑换 1 包，必出所选作品的 1 张 SP 角色卡。',' wish stones per pack. Draw one guaranteed SP from the selected series.'):t('1 个标准包兑换 1 包，抽取该作品的 1 位角色。','Exchange one standard pack for one character from the series.');
+ $('#offers').innerHTML=franchises.filter(w=>franchiseSearch.get(w).includes(normalized(marketQuery))&&(marketKind==='全部'||seriesKind.get(w)===marketKind)).map(w=>offer(seriesPackType+':'+w)).join('')||'<p class="empty">'+t('未找到作品','No matching series')+'</p>'}
 const awards=[
  ['first','初次相遇','First meeting',1,s=>Object.keys(s.cards).length,1],['ten','小小典藏家','First collection',10,s=>collectedCharacters(s),2],['world','穿越次元','World traveler',5,s=>new Set(Object.keys(s.cards).map(id=>charactersById.get(id)?.work)).size,3],['dup','似曾相识','Familiar face',1,s=>s.duplicates,1],['hundred','百人图鉴','Hundred faces',100,s=>collectedCharacters(s),10],['open','开包达人','Pack expert',200,s=>s.opens,10],['all','群星荟萃','Complete binder',charactersById.size,s=>Object.keys(s.cards).length,100]
 ];
@@ -327,12 +341,13 @@ function favorite(id){
 }
 function about(){dialog(t('关于次元卡藏','About'),'<p>'+t('每位角色都有一张原始卡和一张专属 SP。当前共有 ','Each character has one base card and a dedicated SP. The pool contains ')+roster.length+' '+t('位角色，来自 ','characters from ')+franchises.length+' '+t('个作品系列。','franchises.')+'</p><p>'+t('每包一张。两种版本分别入册，重复抽到同一版本会获得 1 至 6 枚祈愿石，可在商店兑换卡牌。收藏保存在当前浏览器。','One card per pack. Editions are collected separately. Duplicate editions grant 1–6 wish stones for the shop. Progress stays in this browser.')+'</p><p><a href="https://github.com/bangumi/Archive" target="_blank" rel="noopener">Bangumi Archive</a> · <a href="https://github.com/czy0729/Bangumi-OSS" target="_blank" rel="noopener">Bangumi-OSS</a> · <a href="https://github.com/Mar-7th/StarRailRes" target="_blank" rel="noopener">StarRailRes</a></p><p class="helptext">角色资料来自 Bangumi 及作品官网。像素参考来自 <a href="https://github.com/PokeAPI/sprites" target="_blank" rel="noopener">PokéAPI Sprites</a> 和 <a href="https://github.com/zigeyuansheng/digital-world" target="_blank" rel="noopener">Digital World</a>。地球贴图来自 WebGL Earth 示例。<a href="https://100bcards.com/" target="_blank" rel="noopener">玩法参考</a></p><button class="claim" data-sound>'+t(sound?'关闭音效':'开启音效',sound?'Mute audio':'Enable audio')+'</button>')}
 function rules(){
- const pool=pools.get(selected)||roster,level=levelOf(player),odds=tierChances(pool,level);
+ const level=levelOf(player),guaranteed=isSpPack(selected);
+ const odds=guaranteed?tiers.map(rank=>Number(rank==='SP')):tierChances(packPool(selected)||roster,level);
  const rows=tiers.map((rank,i)=>{
   const percent=odds[i]*100,precision=percent>0&&percent<.0001?6:4;
   return '<div class="odds-row"><b class="badge '+rank+'">'+rank+'</b><strong>'+percent.toFixed(precision)+'%</strong></div>';
  }).join('');
- dialog(t('抽卡几率','Draw odds'),'<p>'+text(nameOf(selected))+' · '+t('等级 ','Level ')+level+'</p><div class="odds-list">'+rows+'</div><p>'+t('升级后稀有卡的几率提高。专属包只在本包收录的稀有度中抽取。','Higher levels improve rare drops. Series packs draw only from available tiers.')+'</p>');
+ dialog(t('抽卡几率','Draw odds'),'<p>'+text(nameOf(selected))+' · '+t('等级 ','Level ')+level+'</p><div class="odds-list">'+rows+'</div><p>'+(guaranteed?t('本包必出所选作品的 SP 角色卡。','Every pack contains one SP from the selected series.'):t('升级后稀有卡的几率提高。专属包只在本包收录的稀有度中抽取。','Higher levels improve rare drops. Series packs draw only from available tiers.'))+'</p>');
 }
 function share(id){dialog(t('分享角色','Share card'),'<p>'+text(charactersById.get(id).name)+' · '+t('将代码交给好友，可在「礼包」中领取。','Give this code to a friend to redeem under Gifts.')+'</p><input readonly id="code" value="NEXUS-'+text(id)+'"><p><button class="claim" data-copy>'+t('复制代码','Copy code')+'</button></p><button class="claim" data-saveimage="'+id+'">'+t('保存卡片图片','Save card image')+'</button>')}
 function gift(){dialog(t('兑换礼包','Redeem a gift'),'<p>'+t('输入礼包码，或粘贴好友分享的角色代码。','Enter a gift code or a shared character code.')+'</p><p><label class="quiet">'+t('从卡片图片导入','Import a card image')+'<input type="file" id="gift-image" accept="image/png" style="width:1px;opacity:.01"></label></p><textarea id="giftcode" placeholder="'+t('礼包码或角色代码','Gift or character code')+'"></textarea><button class="claim" data-redeem>'+t('兑换','Redeem')+'</button>')}
@@ -375,6 +390,11 @@ async function dispatch(b){
  if(d.mode){bookMode=d.mode;bookPage=0;atlas();return}
  if(d.grade){grade=grade===d.grade?'':d.grade;bookPage=0;atlas();return}
  if(d.pg){bookPage+=Number(d.pg);fillBinder();$('.scroller').scrollTop=0;return}
+ if('spShortcut' in d){
+  seriesPackType='sp';marketKind='全部';marketQuery='';market();
+  const heading=$('#series-pack-heading');heading.focus({preventScroll:true});heading.scrollIntoView?.({block:'start'});return;
+ }
+ if(d.seriesPack){seriesPackType=d.seriesPack;fillOffers();return}
  if(d.exchange){await playerReady;openPackExchange(d.exchange);return}
  if(d.usepack==='base'&&player.unlimitedPacks){selected=d.usepack;go('home');return}
  if(d.claim){
@@ -415,7 +435,7 @@ async function dispatch(b){
   closeDialog();
   if(reward.unlimited){
    selected='base';go('home');
-   tell(reward.already?t('无限卡包已启用','Unlimited packs are active'):t('已解锁全部无限卡包','Unlimited packs unlocked'));return;
+   tell(reward.already?t('无限卡包和无限祈愿石已启用','Unlimited packs and wish stones are active'):t('已解锁无限卡包和无限祈愿石','Unlimited packs and wish stones unlocked'));return;
   }
   rolls=[{id:reward.id}];rollAt=0;resultOrigin='atlas';view='result';render()
  }
