@@ -1,7 +1,7 @@
 'use strict';
 const NexusCard = (() => {
 const sampleProfiles={
- kasumi:{name:'户山香澄',series:'BanG Dream!',group:"Poppin’Party",number:'0000043162',score:95,stats:[['生日','7月14日'],['乐器','吉他'],['声优','爱美']],story:'红色的星形吉他，陪她站上乐队的舞台。',tags:['吉他弹唱','乐队合奏'],axes:['演奏','默契','节奏','活力','灵感'],values:[88,94,82,98,93]},
+ kasumi:{name:'户山香澄',series:'梦想协奏曲！',group:"Poppin’Party",number:'0000043162',score:95,stats:[['生日','7月14日'],['乐器','吉他'],['声优','爱美']],story:'红色的星形吉他，陪她站上乐队的舞台。',tags:['吉他弹唱','乐队合奏'],axes:['演奏','默契','节奏','活力','灵感'],values:[88,94,82,98,93]},
  tanjiro:{name:'灶门炭治郎',series:'鬼灭之刃',group:'鬼杀队',number:'0000002019',score:95,stats:[['生日','7月14日'],['刀色','黑色'],['服饰','格纹羽织']],story:'沿山路前行时，风会替他捎来远处的气味。',tags:['水之呼吸','敏锐嗅觉'],axes:['剑技','专注','速度','毅力','感知'],values:[91,93,84,98,96]},
  conan:{name:'江户川柯南',series:'名侦探柯南',group:'少年侦探团',number:'0000003453',score:95,stats:[['学校','帝丹小学'],['道具','变声器'],['爱好','足球']],story:'藏在日常细节里的线索，常常先落进他的眼里。',tags:['现场推理','观察线索'],axes:['推理','观察','速度','应变','专注'],values:[99,96,80,93,90]},
  pikachu:{name:'皮卡丘',series:'宝可梦',group:'皮卡丘',number:'0000000025',score:95,stats:[['图鉴','No. 025'],['属性','电'],['分类','鼠宝可梦']],story:'脸颊中的电气袋会在它紧张时放出电流。',tags:['十万伏特','电光一闪'],axes:['电力','速度','防御','默契','灵活'],values:[95,97,58,90,96]}
@@ -19,7 +19,7 @@ for(const c of roster){
 }
 function profile(c){
  const id=c.characterId||c.id,sample=sampleProfiles[sampleIds[id]];
- if(sample)return {...sample,sample:true,number:id,name:c.name,score:c.importance};
+ if(sample)return {...sample,sample:true,number:id,name:c.name,series:c.work,score:c.importance};
  const data={number:id,name:c.name,score:c.importance,series:c.work,group:c.band||c.kind,
   stats:[[t('原始评级','Base grade'),c.originalRank||c.rank],[t('关联条目','Appearances'),String(c.works)],[t('分类','Media'),c.kind]],
   story:t('收录于《','Appears in “')+(c.first||c.work)+t('》。','”.'),
@@ -80,7 +80,8 @@ function facets(id){
 function shardMarkup(id){
  return facets(id).map(f=>{
   const points=f.tri.map(([u,v])=>u.toFixed(2)+'% '+v.toFixed(2)+'%').join(',');
-  return '<i class="shard" data-x="'+f.x.toFixed(2)+'" data-y="'+f.y.toFixed(2)+'" style="--facet-angle:'+f.angle+'deg;--facet-glow:rgba(237,242,255,'+f.glow.toFixed(2)+');clip-path:polygon('+points+')"></i>';
+  const edge=f.x<19||f.x>81||f.y<4||f.y>94;
+  return '<i class="shard'+(edge?' cut-edge':'')+'" data-x="'+f.x.toFixed(2)+'" data-y="'+f.y.toFixed(2)+'" style="--facet-angle:'+f.angle+'deg;--facet-light:var(--cut-'+(Math.floor(f.angle/45)%8)+',.13);clip-path:polygon('+points+')"></i>';
  }).join('');
 }
 
@@ -107,6 +108,13 @@ function setAngle(card,x=0,y=0){
  style.setProperty('--px',(50+y*1.48)+'%');style.setProperty('--py',(51-x*1.86)+'%');
  style.setProperty('--scan',(53-y*1.7)+'%');style.setProperty('--turn',(y*5+x*2)+'deg');
  style.setProperty('--shadow-x',(-y*.24)+'px');
+ if(card.dataset.grade==='SP'){
+   for(let n=0;n<8;n++){
+     const face=n*Math.PI/4;
+     const reflection=Math.cos(face)*(y/32)+Math.sin(face)*(x/24);
+     style.setProperty('--cut-'+n,(.1+.75*Math.max(0,reflection)).toFixed(2));
+   }
+ }
 }
 function wireCard(card,onInspect){
  let gesture=null;
@@ -149,7 +157,7 @@ function glimmer(card){
  if(!['SR','SSR','SP'].includes(level))return;
  const layer=card.querySelector('.twinkle-layer');let x=5+Math.random()*90,y=4+Math.random()*91;
  if(level==='SP'){
-   const pieces=card.querySelectorAll('.shard'),piece=pieces[Math.floor(Math.random()*pieces.length)];
+   const pieces=card.querySelectorAll('.cut-edge'),piece=pieces[Math.floor(Math.random()*pieces.length)];
    x=Number(piece.dataset.x);y=Number(piece.dataset.y);
    piece.classList.add('sparked');setTimeout(()=>piece.classList.remove('sparked'),970);
  }else if(level==='SSR'){
@@ -158,7 +166,7 @@ function glimmer(card){
  const star=document.createElement('i');star.className='twinkle';
  star.style.setProperty('--tx',x+'%');star.style.setProperty('--ty',y+'%');
  star.style.setProperty('--tw',(level==='SP'?8+Math.random()*16:5+Math.random()*9)+'px');
- star.style.setProperty('--star-color',level==='SP'?'#f3f6ff':'#ffe69a');layer.append(star);
+ star.style.setProperty('--star-color',level==='SP'?['#fff','#f5fdff','#c0fbff','#e8dbff'][Math.floor(Math.random()*4)] :'#ffe69a');layer.append(star);
  setTimeout(()=>star.remove(),1150);
 }
 

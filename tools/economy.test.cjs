@@ -1,0 +1,100 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+const { webcrypto } = require('node:crypto');
+
+const dist = path.join(__dirname, '..', 'dist');
+const game = vm.createContext({ crypto: webcrypto });
+for (const file of ['catalog.js', 'series-keys.js', 'engine.js']) {
+  vm.runInContext(fs.readFileSync(path.join(dist, file), 'utf8'), game);
+}
+const model = vm.runInContext('({tiers,roster,pools,tierChances,initialState,recordDraw,drawPacks,levelOf,dailyStock,buyDaily,shopDay,migrateEconomy})', game);
+
+test('level 58 matches the reference and every pool improves its rare-drop tail', () => {
+  const rates = model.tierChances(model.roster, 58);
+  assert.deepEqual(Array.from(rates, rate => (rate * 100).toFixed(4)),
+    ['63.5932', '30.3733', '5.4619', '0.5217', '0.0498', '0.0001']);
+  for (const pool of model.pools.values()) {
+    let previous = model.tierChances(pool, 1);
+    for (const level of [2, 57, 58, 59, 100, 1000]) {
+      const odds = model.tierChances(pool, level);
+      assert(Math.abs(odds.reduce((a, b) => a + b) - 1) < 1e-12);
+      for (let i = 1; i < odds.length; i++) {
+        const tail = probs => probs.slice(i).reduce((a, b) => a + b);
+        assert(tail(odds) + 1e-12 >= tail(previous));
+      }
+      previous = odds;
+    }
+  }
+});
+
+test('upgrades, duplicate currency and collection ownership use the final edition', () => {
+  const state = model.initialState();
+  state.xp = 9;
+  const base = model.roster.find(c => c.rank === 'N');
+  const first = model.recordDraw(state, 'base', base.id);
+  assert.equal(first.packsAwarded, 5);
+  assert.equal(state.packs.base, 14);
+  assert.equal(model.recordDraw(state, 'base', base.id + ':sp').stones, 0);
+  assert.equal(model.recordDraw(state, 'base', base.id + ':sp').stones, 6);
+  assert.equal(state.xp, 22);
+  assert.equal(state.packs.base, 17);
+  assert.equal(state.duplicates, 1);
+  assert.throws(() => model.drawPacks(state, 'base', 18));
+  assert.equal(state.opens, 3);
+});
+
+test('the next pack in a batch uses the level earned by the previous pack', () => {
+  const state = model.initialState();
+  state.xp = 9;
+  const oddsAt1 = model.tierChances(model.roster, 1)[0];
+  const oddsAt2 = model.tierChances(model.roster, 2)[0];
+  const between = Math.floor((oddsAt1 + oddsAt2) * 500000000);
+  let calls = 0;
+  game.crypto = { getRandomValues: values => values.fill(calls++ % 2 === 0 ? between : 0) };
+  try {
+    const draws = model.drawPacks(state, 'base', 2);
+    assert.deepEqual(Array.from(draws, draw => draw.xp), [1, 2]);
+    assert.equal(state.packs.base, 13);
+  } finally {
+    game.crypto = webcrypto;
+  }
+});
+
+test('daily exchange changes only the wallet and collection and rejects stale offers', () => {
+  const state = model.initialState();
+  state.stones = 21;
+  const day = model.shopDay();
+  const today = model.dailyStock(day);
+  const tomorrow = model.dailyStock(day + 1);
+  for (const [i, item] of today.entries()) {
+    assert.equal(item.price, i + 1);
+    assert.equal(item.rank, model.tiers[i]);
+    assert.notEqual(item.id, tomorrow[i].id);
+    assert.throws(() => model.buyDaily(state, item.id, day - 1));
+    model.buyDaily(state, item.id, day);
+    assert.throws(() => model.buyDaily(state, item.id, day));
+  }
+  assert.equal(state.stones, 0);
+  assert.equal(Object.keys(state.cards).length, 6);
+  assert.equal(state.xp, 0);
+  assert.equal(state.opens, 0);
+});
+
+test('legacy rewards migrate once and gifts do not count as draws', () => {
+  const state = model.initialState();
+  delete state.xp;
+  state.opens = 10;
+  state.chestLevel = 1;
+  const id = model.roster.find(c => c.rank === 'R').id;
+  state.cards[id] = { at: 123, times: 11 };
+  state.gifts[id] = true;
+  state.packs['ip:BanG Dream!'] = 4;
+  model.migrateEconomy(state);
+  model.migrateEconomy(state);
+  assert.equal(state.xp, 20);
+  assert.equal(state.packs.base, 19);
+  assert.equal(state.packs['ip:梦想协奏曲！'], 4);
+});

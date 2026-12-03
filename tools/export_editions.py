@@ -24,7 +24,7 @@ FINISH = {
     'SR': ('金闪', '#846124', '#fff2b9', '#d7a344', '#f8df95'),
     'SSR': ('鎏金浮雕', '#795422', '#fdebbb', '#b4813b', '#edc880'),
     'UR': ('虹彩光刻', '#695b76', '#e9c5e3', '#a9d2dc', '#f6deb0'),
-    'SP': ('碎镜星闪', '#5b5972', '#e9eef9', '#a2a6bb', '#e4d8e8'),
+    'SP': ('钻石切面', '#244965', '#fbfeff', '#81b6d1', '#c3e8f7'),
 }
 NAMED_ART = {'bg43162':'kasumi','bg3453':'conan','bg2010':'pikachu','demon-tanjiro':'tanjiro'}
 SPECIAL = {
@@ -49,8 +49,11 @@ def game_catalog(root):
     for c in chars:
         series=[pos[w] for w in dict.fromkeys([c['work'],*c.get('series',[])])]
         slot,scene=pixel['cards'][c['id']]
+        search_alias=c.get('searchAlias',[])
+        aliases=[c.get('alias',''),*(search_alias if isinstance(search_alias,list) else [search_alias])]
+        names_for_search=' '.join(dict.fromkeys(value for value in aliases if isinstance(value,str) and value))
         rows.append([c['id'],c['name'],c['rank'],c['importance'],c['kind'],series,
-                     slot,scene,c['works'],c.get('first') or c['work'],c.get('alias',''),
+                     slot,scene,c['works'],c.get('first') or c['work'],names_for_search,
                      c.get('band',''),c.get('instrument','')])
         if c.get('fans') is not None and c.get('media') is not None:
             counts[c['id']]=(c['works'],c['media'],len(series),c['fans'],c['importance'])
@@ -129,36 +132,52 @@ def star(x, y, r, opacity, duration, delay, color):
             f'style="animation-duration:{duration:.2f}s;animation-delay:-{delay:.2f}s"/>')
 
 
-def mirrors(identifier):
-    rand = rng_for(identifier)
-    grid = []
-    for y in range(10):
-        row = []
-        for x in range(6):
-            jx = 0 if x in (0,5) else (rand()-.5)*.65
-            jy = 0 if y in (0,9) else (rand()-.5)*.70
-            row.append(((x+jx)*W/5,(y+jy)*H/9))
-        grid.append(row)
-    facets, stars = [], []
-    for y in range(9):
-        for x in range(5):
-            a,b,c,d = grid[y][x],grid[y][x+1],grid[y+1][x+1],grid[y+1][x]
-            triangles = ((a,b,c),(a,c,d)) if rand()>.5 else ((a,b,d),(b,c,d))
-            for tri in triangles:
-                angle, intensity = rand(), rand()
-                pts=' '.join(f'{u:.1f},{v:.1f}' for u,v in tri)
-                shade=('#eaf6ff','#d7c9e9','#666684','#f4efff')[int(angle*4)]
-                facets.append(f'<polygon points="{pts}" fill="{shade}" opacity="{.033+intensity*.075:.3f}"/>')
-                if angle>.91:
-                    tx=sum(p[0] for p in tri)/3
-                    ty=sum(p[1] for p in tri)/3
-                    stars.append(star(tx,ty,4+intensity*5,.68,2.9+angle*1.7+intensity*2,6*intensity,'#fffcf5'))
-    return ''.join(facets+stars)
+def diamonds(identifier):
+    # Each pair of adjacent stones shares four gently offset lattice vertices.
+    # Their tables retain the 8:5 proportions of the on-screen diamond stock.
+    rand=rng_for(identifier)
+    dx,dy=52,32.5
+    cols,rows=math.ceil(W/dx),math.ceil(H/dy)
+    vertices={(col,row):((col+(rand()-.5)*.14)*dx,(row+(rand()-.5)*.14)*dy)
+              for row in range(-2,rows+4) for col in range(-3,cols+4)}
+    tones=('#fbfeff','#c3e8f7','#81b6d1','#4c819e','#9ff4f0','#e1cdff')
+    groups={}
+    rims=[];spark_sites=[]
+    for row in range(-2,rows+1):
+        for col in range(-1,cols+2):
+            if (row+col)%2:
+                continue
+            top=vertices[col,row];right=vertices[col+1,row+1]
+            bottom=vertices[col,row+2];left=vertices[col-1,row+1]
+            center=(sum(p[0] for p in (top,right,bottom,left))/4+(rand()-.5)*dx*.28,
+                    sum(p[1] for p in (top,right,bottom,left))/4+(rand()-.5)*dy*.28)
+            edge=min(1,max(abs(2*center[0]/W-1),abs(2*center[1]/H-1)))
+            opacity=round((.028+.23*edge**4)*32)/32
+            corners=(top,right,bottom,left,top)
+            for i in range(4):
+                a,b=corners[i:i+2]
+                choice=rand()
+                tone=tones[4+int(rand()*2)] if choice>.92 and edge>.72 else tones[(i+int(rand()*2))%4]
+                path=f'M{a[0]:.1f} {a[1]:.1f} L{b[0]:.1f} {b[1]:.1f} {center[0]:.1f} {center[1]:.1f}Z'
+                groups.setdefault((tone,opacity),[]).append(path)
+            if edge>.76 and rand()>.33:
+                rims.append(f'M{left[0]:.1f} {left[1]:.1f} L{top[0]:.1f} {top[1]:.1f} {right[0]:.1f} {right[1]:.1f}')
+            if edge>.75 and 6<top[0]<W-6 and 7<top[1]<H-7:
+                spark_sites.append((rand(),top))
+    selected=sorted(spark_sites,reverse=True)[:4+int(rand()*3)]
+    stars=[star(*site,3+rand()*4,.65,3.4+rand()*4,8*rand(),'#fbfeff') for _,site in selected]
+    facets=''.join(f'<path d="{" ".join(paths)}" fill="{tone}" opacity="{opacity:.3f}"/>'
+                   for (tone,opacity),paths in groups.items())
+    polish=('<g transform="rotate(30 180 343)"><rect x="-220" y="224" width="800" height="60" '
+            'fill="url(#diamond-glint)" opacity=".43"/><g class="ice-sweep">'
+            '<rect x="-220" y="0" width="800" height="82" fill="url(#diamond-glint)" opacity=".65"/></g></g>')
+    return ('<g class="diamond-cut">'+facets+'<path d="'+' '.join(rims)+'" fill="none" '
+            'stroke="#fbfeff" stroke-width=".85" opacity=".46"/>'+polish+''.join(stars)+'</g>')
 
 
 def surface(identifier, grade):
     if grade=='SP':
-        return mirrors(identifier)
+        return diamonds(identifier)
     if grade not in ('UR','SR','SSR'):
         return ''
     static = '<rect x="-50" y="-50" width="140" height="790" fill="url(#shine)" transform="skewX(-24) translate(280)" opacity=".28"/>'
@@ -186,7 +205,12 @@ class Artwork:
         for grade in FINISH:
             filename = 'SSR.png' if grade=='SR' else grade+'.png'
             with Image.open(root/'materials'/filename) as image:
-                self.materials[grade] = image_data(image.resize((32,32)).quantize(colors=16))
+                if grade=='SP':
+                    tile=image.copy()
+                    tile.thumbnail((40,58),Image.Resampling.LANCZOS)
+                    self.materials[grade]=image_data(tile.quantize(colors=24))
+                else:
+                    self.materials[grade]=image_data(image.resize((32,32)).quantize(colors=16))
         self.named = {key:data_url((root/'art'/(value+'.png')).read_bytes()) for key,value in NAMED_ART.items()}
 
     @lru_cache(maxsize=8)
@@ -261,7 +285,16 @@ def svg(row, work, grade, picture, material, counts=None, radii=None):
     identifier, name, native, score, kind=row[:5]
     finish, edge, light, mid, dark=FINISH[grade]
     frame=[light,mid,dark,mid,light] if grade!='UR' else ['#eec7dd','#b6cee6','#c6e8da','#f2e2af','#e6c5e3']
-    paper=['#faf7ea','#f0e8d7'] if grade not in ('UR','SP') else (['#f4eadd','#e8ebdf','#f1e6ef'] if grade=='UR' else ['#faf6ed','#eee9ed','#e3e3ef'])
+    paper=['#faf7ea','#f0e8d7'] if grade not in ('UR','SP') else (['#f4eadd','#e8ebdf','#f1e6ef'] if grade=='UR' else ['#fbfeff','#eff9fc','#e1f1f7'])
+    diamond_defs=''
+    tile_height=68 if grade=='SP' else 48
+    if grade=='SP':
+        frame=['#4c819e','#a7d7e7','#fbfeff','#81b6d1','#c3e8f7','#fbfeff','#5994ab']
+        diamond_defs=('<linearGradient id="diamond-glint" x2="0" y2="1">'
+                      '<stop stop-color="#c3e8f7" stop-opacity="0"/><stop offset=".38" stop-color="#e9fcff" stop-opacity=".25"/>'
+                      '<stop offset=".5" stop-color="#fbfeff" stop-opacity=".74"/><stop offset=".57" stop-color="#9ff4f0" stop-opacity=".24"/>'
+                      '<stop offset="1" stop-color="#e1cdff" stop-opacity="0"/></linearGradient>')
+
     shine=['#ffc75a','#fff4c0','#edb540'] if grade!='UR' else ['#dc95ca','#ef9d9c','#fbd588','#ddeea0','#96ddca','#a9c8ed','#c1a4dc']
     sg=''.join(f'<stop offset="{i/(len(shine)+1):.4f}" stop-color="{c}" stop-opacity=".7"/>' for i,c in enumerate(shine,1))
     edition=identifier+(':sp' if grade=='SP' else '')
@@ -275,14 +308,20 @@ def svg(row, work, grade, picture, material, counts=None, radii=None):
             '@keyframes wink{0%,53%,77%,100%{opacity:.09}64%{opacity:.93}}'
             '.sweep{animation:shimmer 5.3s ease-in-out infinite}.flash{animation:wink 4s ease-in-out infinite}'
             '@media(prefers-reduced-motion:reduce),print{.sweep,.flash{animation:none}}')
+    if grade=='SP':
+        styles+=('@keyframes diamond-polish{0%,24%{transform:translateY(-530px)}72%,100%{transform:translateY(860px)}}'
+                 '.ice-sweep{animation:diamond-polish 6.4s ease-in-out infinite}'
+                 '@media(prefers-reduced-motion:reduce),print{.ice-sweep{display:none}}')
     parts=[
-        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{W}" height="{H}" viewBox="0 0 {W} {H}" data-edition="{xml(edition)}" data-grade="{grade}" role="img" aria-labelledby="title" font-family="{fonts}">',
-        f'<title id="title">{xml(name)} · {grade} {finish} · {xml(work)}</title><style>{styles}</style><defs>',
+        f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="{W}" height="{H}" viewBox="0 0 {W} {H}" data-edition="{xml(edition)}" data-grade="{grade}" role="img" aria-labelledby="title" aria-describedby="detail" font-family="{fonts}">',
+        f'<title id="title">{xml(name)} · {grade} {finish} · {xml(work)}</title>'
+        f'<desc id="detail">{xml(name)}，所属作品《{xml(work)}》，登场条目《{xml(row[9] or work)}》。</desc><style>{styles}</style><defs>',
         f'<linearGradient id="metal" x2=".78" y2="1">{stops(frame)}</linearGradient>',
         f'<linearGradient id="paper" x2=".86" y2="1">{stops(paper)}</linearGradient>',
         f'<linearGradient id="shine"><stop stop-color="{shine[0]}" stop-opacity="0"/>{sg}<stop offset="1" stop-color="{shine[-1]}" stop-opacity="0"/></linearGradient>',
+        diamond_defs,
         '<pattern id="fiber" width="6" height="5" patternUnits="userSpaceOnUse"><path fill="none" stroke="#776d5d" opacity=".105" stroke-width=".6" d="M0 .6h6M1 0v5M5 3l1 .2"/></pattern>',
-        f'<pattern id="foil" width="48" height="48" patternUnits="userSpaceOnUse"><image width="48" height="48" xlink:href="{material}"/></pattern>',
+        f'<pattern id="foil" width="48" height="{tile_height}" patternUnits="userSpaceOnUse"><image width="48" height="{tile_height}" xlink:href="{material}"/></pattern>',
         '<clipPath id="edge"><rect x="1" y="1" width="358" height="684" rx="13"/></clipPath>',
         '<clipPath id="photo"><rect x="12" y="12" width="336" height="177.33" rx="7"/></clipPath>',
         '<path id="star" d="M0-1 .14-.19 1 0 .14.16 0 1-.14.18-1 0-.14-.18Z"/></defs>',
@@ -330,7 +369,7 @@ INDEX = '''<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="v
 *{box-sizing:border-box}body{max-width:910px;margin:38px auto;padding:0 18px;background:#f5f2e9;color:#332f34;font:16px/1.6 system-ui,sans-serif}h1{margin:0;font-size:32px}p{color:#736a63;margin:6px 0 18px}button,input,select{font:inherit;color:inherit;background:#fffcf7;border:1px solid #c9bfad;border-radius:7px;padding:7px 10px}.filters{display:flex;gap:8px;flex-wrap:wrap}.filters input{flex:1;min-width:160px}button{cursor:pointer}button:disabled{opacity:.5}ul{list-style:none;padding:0}li{display:flex;align-items:center;gap:12px;border-bottom:1px solid #ddd3c4;padding:7px 3px}li div{margin-right:auto}small{display:block;color:#796d62}a{color:#53475f;text-decoration-color:#a9989f}nav{display:flex;justify-content:space-between;align-items:center}#total{margin:10px 0}.rank{white-space:nowrap}</style><main><h1>次元卡藏</h1><p>解压整个压缩包后，可按角色或作品打开原始卡与 SP。</p>
 <div class="filters"><input id="query" type="search" placeholder="搜索角色、作品或乐队" aria-label="搜索角色、作品或乐队"><select id="series" aria-label="作品"><option value="">全部作品</option></select><select id="rank" aria-label="原始评级"><option value="">全部原始评级</option><option>N</option><option>R</option><option>SR</option><option>SSR</option><option>UR</option></select></div><p id="total" aria-live="polite"></p><ul id="list"></ul><nav><button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button></nav></main>
 <script>const catalog=CATALOG;const $=id=>document.getElementById(id);let pg=0;const e=(tag,t)=>{const n=document.createElement(tag);n.textContent=t;return n};for(let i=0;i<catalog.works.length;i++){const o=e('option',catalog.works[i]);o.value=i;$('series').append(o)}
-const norm=s=>s.normalize('NFKC').toLowerCase().replace(/[\\s!！·・]/gu,'');const words=catalog.rows.map(r=>norm([r[0],r[1],r[6],r[7],...r[3].map(i=>catalog.works[i])].join(' ')));
+const norm=s=>s.normalize('NFKC').toLowerCase().replace(/[\\s!！·・]/gu,'');const words=catalog.rows.map(r=>norm([r[0],r[1],r[6],r[7],r[8],...r[3].map(i=>catalog.works[i])].join(' ')));
 function render(){const q=norm($('query').value),s=$('series').value,g=$('rank').value;const hits=catalog.rows.filter((r,i)=>(!q||words[i].includes(q))&&(s===''||r[3].includes(+s))&&(!g||g===r[2]));const n=Math.max(1,Math.ceil(hits.length/40));pg=Math.min(pg,n-1);$('total').textContent=hits.length.toLocaleString()+' 位角色 · '+(hits.length*2).toLocaleString()+' 张卡';$('list').replaceChildren();
 for(const r of hits.slice(pg*40,pg*40+40)){const li=e('li',''),b=e('div','');b.append(e('b',r[1]),e('small',catalog.works[r[3][0]]));li.append(b);for(const [idx,txt] of [[4,r[2]+' 原始卡'],[5,'SP']]){const a=e('a',txt);a.className='rank';a.href=r[idx].split('/').map(encodeURIComponent).join('/');a.target='_blank';a.rel='noopener';li.append(a)}$('list').append(li)}$('prev').disabled=pg===0;$('next').disabled=pg===n-1;$('page').textContent=(pg+1)+' / '+n}
 for(const f of ['query','series','rank'])$(f).addEventListener(f==='query'?'input':'change',()=>{pg=0;render()});$('prev').onclick=()=>{pg--;render()};$('next').onclick=()=>{pg++;render()};render()</script></html>'''
@@ -365,7 +404,7 @@ def build(root, destination):
                     path=stem+' '+grade+'.svg'
                     archive.writestr(path,svg(row,work,grade,picture,art.materials[grade],counts.get(identifier),radii.get(identifier)))
                     paths.append(path)
-                index.append([identifier,name,native,row[5],*paths,row[10],row[11]])
+                index.append([identifier,name,native,row[5],*paths,row[10],row[11],row[9] or work])
             data=json.dumps({'works':works,'rows':index},ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
             archive.writestr('卡面索引.html',INDEX.replace('CATALOG',data,1))
         validate(temporary,index,scene_hashes)

@@ -55,5 +55,32 @@
 
 .paper-card.drawn.tier-SP{animation:mirror-turn .93s cubic-bezier(.18,.72,.3,1) both}
 @keyframes mirror-turn{0%{opacity:.45;transform:perspective(800px) rotateY(89deg) scale(.83)}65%{opacity:1;transform:perspective(800px) rotateY(-6deg) scale(1.02)}100%{transform:perspective(800px) rotateY(0)}}
-.opening-veil[data-fx-grade=SP] .shape-3,.arrival-fx[data-fx-grade=SP] .shape-3{background:linear-gradient(45deg,#aeb1e1,#fbfbff 48%,#bbcce4 62%,#aaa4c4);width:8px;height:16px}
+.opening-veil[data-fx-grade=SP] .shape-3,.arrival-fx[data-fx-grade=SP] .shape-3{background:linear-gradient(45deg,#82b5cf,#faffff 48%,#b5e9ef 62%,#dce0f5);width:8px;height:16px}
 .opening-veil[data-fx-grade=UR] .rip-seam{background:linear-gradient(95deg,#ffb9bf,#ffda88,#c1eacf,#a5e4f7,#cab7ed)}
+
+.opening-veil[data-fx-grade=SP]{background:radial-gradient(ellipse,#628ba3ad,#192b40ea)}
+.diamond-upgrade{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 41%,#365366,#162a3bef 55%,#121c2af5);color:#f3fdff}
+.diamond-stage{position:relative;display:grid;place-items:center;width:min(66vw,calc((100dvh - 125px)/1.93),310px);aspect-ratio:1/1.93;isolation:isolate;perspective:900px}
+.diamond-stage .upgrade-base,.diamond-stage .upgrade-front{grid-area:1/1;width:100%;position:relative}
+.diamond-stage .card.paper-card{width:100%;min-width:0;margin:0;cursor:default}
+.upgrade-front{visibility:hidden}
+.upgrade-label{margin:0;min-height:1.8em;padding-inline:1em;font-size:clamp(13px,1.8dvh,18px);line-height:1.6;font-weight:650;letter-spacing:.08em;text-align:center;text-shadow:0 1px 3px #102033}
+.diamond-upgrade .skip-cinema{background:#1c3446df;border-color:#b7d6e79e;color:#f4fbff;letter-spacing:.04em}
+.diamond-aura,.diamond-orbit,.diamond-scan,.diamond-dust{position:absolute;pointer-events:none}
+.diamond-aura{inset:-24%;z-index:-2;opacity:.2;background:radial-gradient(ellipse,#daf5ff 1%,#78bace77 26%,transparent 70%)}
+.diamond-orbit{visibility:hidden;top:50%;left:50%;z-index:-1;width:105%;aspect-ratio:1;border:1px solid #d4edfa99;transform:translate(-50%,-50%) rotate(45deg)}
+.diamond-orbit.small{width:87%;border-color:#9bc1d6aa}
+.diamond-upgrade[data-phase=charge] .diamond-aura{animation:diamond-charge .44s ease-in both}
+.diamond-upgrade[data-phase=charge] .diamond-scan{inset:0;z-index:3;border-radius:12px;background:linear-gradient(122deg,transparent 38%,#c0ffff66 43%,#ffffffcf 46%,#d4c3f261 48%,transparent 52%) 125% 0/350% 100%;animation:diamond-scan .44s ease-in both}
+.diamond-upgrade[data-phase=diamond] .upgrade-base{visibility:hidden}.diamond-upgrade[data-phase=diamond] .upgrade-front{visibility:visible;animation:diamond-set .65s cubic-bezier(.16,.76,.23,1) both}
+.diamond-upgrade[data-phase=diamond] .diamond-aura{animation:diamond-light 1.32s ease-out both}
+.diamond-upgrade[data-phase=diamond] .diamond-orbit{visibility:visible;animation:diamond-orbit 1.2s ease-out both}.diamond-upgrade[data-phase=diamond] .diamond-orbit.small{animation-delay:.08s}
+.diamond-dust{left:50%;top:46%;z-index:3}.diamond-dust .fly-speck{--spread:1.5;left:calc(var(--travel-x)*.95);top:calc(var(--travel-y)*1.05)}
+.diamond-dust .shape-3{width:9px;height:16px;background:linear-gradient(115deg,#fff 37%,#a8d9ea 40%,#fff 67%,#d4cfef 70%)}
+@keyframes diamond-scan{from{background-position:125% 0}to{background-position:29% 0}}
+@keyframes diamond-charge{to{opacity:.72;scale:1.07}}
+@keyframes diamond-set{0%{transform:rotateY(-16deg) scale(.966);filter:brightness(1.19)}62%{transform:rotateY(3deg) scale(1.014)}100%{transform:none;filter:none}}
+@keyframes diamond-light{0%{scale:.94;opacity:.8}35%{scale:1.18;opacity:.66}100%{scale:1.28;opacity:.17}}
+@keyframes diamond-orbit{from{transform:translate(-50%,-50%) rotate(45deg) scale(.69);opacity:.9}to{transform:translate(-50%,-50%) rotate(50deg) scale(1.5);opacity:0}}
+@media(max-height:470px){.diamond-upgrade{gap:4px}.diamond-stage{width:min(60vw,calc((100dvh - 47px)/1.93))}.diamond-upgrade .skip-cinema{bottom:10px}}
+@media(prefers-reduced-motion:reduce){.diamond-upgrade *,.diamond-upgrade *:before,.diamond-upgrade *:after{animation:none!important;transition:none!important}.diamond-upgrade .diamond-orbit,.diamond-upgrade .diamond-dust,.diamond-upgrade .diamond-scan{display:none}.diamond-upgrade .diamond-aura{opacity:.16}}

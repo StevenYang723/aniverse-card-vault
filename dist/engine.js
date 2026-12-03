@@ -1,7 +1,6 @@
 'use strict';
 const baseTiers = ['N','R','SR','SSR','UR'];
 const tiers = [...baseTiers,'SP'];
-const spDenominator = 20;
 const charactersById = new Map();
 const formerIds = new Map();
 function specialId(id){return id+':sp'}
@@ -17,9 +16,33 @@ for(const c of roster){
  for(const alias of c.legacyIds||[])formerIds.set(alias,c.id);
 }
 function collectedCharacters(s){return new Set(Object.keys(s.cards).map(characterKey)).size}
-function drawEdition(pool){
- const c=pool[randomInt(pool.length)];
- return randomInt(spDenominator)===spDenominator-1?specialId(c.id):c.id;
+const tierValue = Object.fromEntries(tiers.map((tier,index)=>[tier,index+1]));
+// The five displayed percentages at level 58 leave one part per million for SP.
+const level58Weights = [635932,303733,54619,5217,498,1];
+const growthByRank = [0,.44,.85,1.22,1.52,1.95];
+const rankedPools = new WeakMap();
+function membersByRank(pool){
+ if(!rankedPools.has(pool)){
+  const groups=Object.fromEntries(baseTiers.map(tier=>[tier,[]]));
+  for(const character of pool)groups[character.rank].push(character);
+  groups.SP=pool;
+  rankedPools.set(pool,groups);
+ }
+ return rankedPools.get(pool);
+}
+function tierChances(pool,level){
+ const groups=membersByRank(pool);
+ const growth=(level-58)/(level+56);
+ const weights=tiers.map((tier,i)=>groups[tier].length?level58Weights[i]*Math.exp(growthByRank[i]*growth):0);
+ const total=weights.reduce((sum,w)=>sum+w,0);
+ return weights.map(w=>w/total);
+}
+function drawEdition(pool,level){
+ const chances=tierChances(pool,level),pick=randomInt(1000000000)/1000000000;
+ let sum=0;
+ const tier=tiers.find((rank,i)=>{sum+=chances[i];return pick<sum})||'SP';
+ const candidates=membersByRank(pool)[tier],character=candidates[randomInt(candidates.length)];
+ return tier==='SP'?specialId(character.id):character.id;
 }
 const franchises = [...new Set(roster.flatMap(c=>[c.work,...(c.series||[])]))].sort((a,b)=>a.localeCompare(b,'zh'));
 const seriesKind=new Map(roster.map(c=>[c.work,c.kind]));
@@ -31,23 +54,73 @@ for(const c of roster){
  }
 }
 function initialState(){
- return {key:'player',cards:{},packs:{base:10,'动漫':1,'游戏':1,'轻小说':1},favorites:{},claims:{},gifts:{},trophies:{},opens:0,duplicates:0};
+ return {key:'player',cards:{},packs:{base:10,'动漫':1,'游戏':1,'轻小说':1},favorites:{},claims:{},gifts:{},trophies:{},opens:0,duplicates:0,xp:0,stones:0,shop:null};
 }
-function levelOf(s){return 1+Math.floor(s.opens/10)}
+function levelOf(s){return 1+Math.floor(s.xp/10)}
 function addPack(s,k,n=1){s.packs[k]=(s.packs[k]||0)+n}
-function settle(s,kind,ids){
- if(ids.length<1||(s.packs[kind]||0)<ids.length)throw Error('卡包库存不足');
- const allowed=pools.get(kind);
- if(!allowed||!ids.every(id=>charactersById.has(id)&&allowed.includes(charactersById.get(characterKey(id)))))throw Error('无效卡池');
- s.packs[kind]-=ids.length;
- return ids.map(id=>{
-  const key=characterKey(id),newEdition=!s.cards[id];
-  const duplicate=Boolean(s.cards[key]||s.cards[specialId(key)]);
-  if(duplicate){s.duplicates++;addPack(s,'base')}
-  if(newEdition)s.cards[id]={at:Date.now(),times:0};
-  s.cards[id].times++;s.opens++;
-  return {id,duplicate,newEdition};
- })
+function recordDraw(s,kind,id){
+ const card=charactersById.get(id),value=tierValue[card.rank],priorLevel=levelOf(s);
+ const duplicate=Boolean(s.cards[id]);
+ s.packs[kind]--;s.opens++;s.xp+=value;
+ if(duplicate){s.duplicates++;s.stones+=value}
+ else{s.cards[id]={at:Date.now(),times:0}}
+ s.cards[id].times++;
+ const packsAwarded=(levelOf(s)-priorLevel)*5;
+ if(packsAwarded)addPack(s,'base',packsAwarded);
+ return {id,duplicate,xp:value,stones:duplicate?value:0,packsAwarded,level:levelOf(s)};
+}
+function drawPacks(s,kind,count){
+ const pool=pools.get(kind);
+ if(!pool||!Number.isSafeInteger(count)||count<1||count>(s.packs[kind]||0))throw Error('卡包库存不足');
+ return Array.from({length:count},()=>recordDraw(s,kind,drawEdition(pool,levelOf(s))));
+}
+// Each local date advances to another member of every rarity's list. Use a
+// coprime stride to visit every edition before repeating in that slot.
+const shopCycles=tiers.map((tier,i)=>{
+ const cards=membersByRank(roster)[tier].slice().sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+ function gcd(a,b){return b?gcd(b,a%b):a}
+ let step=137+i*38;
+ while(gcd(step,cards.length)!==1)step++;
+ return {cards,step};
+});
+function shopDay(now=new Date()){
+ return Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86400000);
+}
+function dailyStock(day){
+ return shopCycles.map(({cards,step},i)=>{
+  const slot=((day*step+271*i)%cards.length+cards.length)%cards.length,c=cards[slot];
+  return {id:tiers[i]==='SP'?specialId(c.id):c.id,rank:tiers[i],price:i+1};
+ });
+}
+function buyDaily(s,id,shownDay){
+ const day=shopDay();
+ if(shownDay!==day)throw Error('商店已刷新，请查看今天的卡牌。');
+ const offer=dailyStock(day).find(c=>c.id===id);
+ if(!offer)throw Error('今日没有这张卡');
+ if(s.cards[id]||(s.shop?.day===day&&s.shop.sold.includes(id)))throw Error('已收录这张卡');
+ if(s.stones<offer.price)throw Error('祈愿石不足');
+ if(s.shop?.day!==day)s.shop={day,sold:[]};
+ s.stones-=offer.price;s.shop.sold.push(id);s.cards[id]={at:Date.now(),times:1};
+ return offer;
+}
+function migrateEconomy(s){
+ if(Number.isFinite(s.xp))return s;
+ for(const [oldName,newName] of Object.entries(seriesRenames)){
+  const from='ip:'+oldName,to='ip:'+newName;
+  if(from in s.packs){addPack(s,to,s.packs[from]);delete s.packs[from]}
+  if(from in s.claims){s.claims[to]=Math.max(s.claims[to]||0,s.claims[from]);delete s.claims[from]}
+ }
+ const historical=Object.entries(s.cards).reduce((sum,[id,record])=>{
+  const rank=charactersById.get(id)?.rank;
+  return sum+Math.max(0,(record.times||1)-(s.gifts[id]?1:0))*(tierValue[rank]||1);
+ },0);
+ s.xp=Math.max(s.opens||0,historical);
+ s.stones=0;s.shop=null;
+ const priorBonus=s.chestLevel||0;
+ const additional=(levelOf(s)-1)*5-priorBonus;
+ if(additional>0)addPack(s,'base',additional);
+ delete s.chestLevel;
+ return s;
 }
 function migrateOld(s,rows){
  for(const r of rows){
@@ -82,7 +155,7 @@ function useSessionProfile(){
 }
 function copyProfile(s){return JSON.parse(JSON.stringify(s))}
 const dbPromise=new Promise((resolve,reject)=>{
- const r=indexedDB.open('nexus-card-vault',4);
+ const r=indexedDB.open('nexus-card-vault',5);
  let blocked=false;
  r.onblocked=()=>{blocked=true;resolve(null)};
  r.onupgradeneeded=()=>{
@@ -90,13 +163,13 @@ const dbPromise=new Promise((resolve,reject)=>{
   const db=r.result;
   if(db.objectStoreNames.contains('profile')){
    const profile=r.transaction.objectStore('profile'),request=profile.get('player');
-   request.onsuccess=()=>profile.put(reconcileIdentities(request.result||initialState()));
+   request.onsuccess=()=>profile.put(migrateEconomy(reconcileIdentities(request.result||initialState())));
    return;
   }
   const profile=db.createObjectStore('profile',{keyPath:'key'}),s=initialState();
   if(!db.objectStoreNames.contains('cards')){profile.put(s);return}
   const legacy=r.transaction.objectStore('cards').getAll();
-  legacy.onsuccess=()=>{migrateOld(s,legacy.result);profile.put(s)};
+  legacy.onsuccess=()=>{migrateOld(s,legacy.result);delete s.xp;profile.put(migrateEconomy(s))};
  };
  r.onerror=()=>reject(r.error);
  r.onsuccess=()=>{

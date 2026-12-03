@@ -1,0 +1,267 @@
+{
+  "scope": "2026-12-03 快照。扫描 20,206 张卡中的作品、关联系列、档案作品标题、乐队、乐器与评级说明。映射用于简体中文站点展示。没有通行中文名的小众作品使用编辑译名。已有中文名称中的英文官方品牌、乐队商标、型号及缩写保留。",
+  "sourceNote": "档案链接标识原始条目；编辑译名不代表对应网站声明官方汉化。",
+  "references": {
+    "ARGONAVIS from BanG Dream! ANIMATION": [
+      "https://bangumi.tv/subject/294202"
+    ],
+    "BLEACH Brave Souls": [
+      "https://bangumi.tv/subject/220919"
+    ],
+    "BLEACH Can’t Fear Your Own World": [
+      "https://bangumi.tv/subject/405502"
+    ],
+    "BanG Dream!": [
+      "https://www.hpoi.net/works/223",
+      "https://bangumi.tv/subject/186515"
+    ],
+    "BanG Dream! Ave Mujica": [
+      "https://bangumi.tv/subject/454684"
+    ],
+    "BanG Dream! It's MyGO!!!!!": [
+      "https://bangumi.tv/subject/428735"
+    ],
+    "BanG Dream! YUME∞MITA": [
+      "https://bangumi.tv/subject/583729"
+    ],
+    "BanG Dream! 少女乐团派对！": [
+      "https://apps.apple.com/cn/app/id1300107673",
+      "https://bangumi.tv/subject/208415"
+    ],
+    "CLANNAD": [
+      "https://bangumi.tv/subject/13",
+      "https://bangumi.tv/subject/51"
+    ],
+    "CLANNAD 〜AFTER STORY〜": [
+      "https://www.tbs.co.jp/clannad/03story/story.html",
+      "https://bangumi.tv/subject/876"
+    ],
+    "CLANNAD 另一个世界 智代篇": [
+      "https://bangumi.tv/subject/37873"
+    ],
+    "Code Geass Genesic Re;CODE": [
+      "https://bangumi.tv/subject/321523"
+    ],
+    "EVANGELION:3.0(-46h)": [
+      "https://bangumi.tv/subject/415148"
+    ],
+    "Fate/Apocrypha": [
+      "https://bangumi.tv/subject/55098",
+      "https://bangumi.tv/subject/186066",
+      "https://bangumi.tv/subject/204855"
+    ],
+    "Fate/EXTELLA LINK": [
+      "https://bangumi.tv/subject/214013"
+    ],
+    "Fate/EXTRA": [
+      "https://bangumi.tv/subject/7567"
+    ],
+    "Fate/EXTRA CCC": [
+      "https://bangumi.tv/subject/35862"
+    ],
+    "Fate/EXTRA Last Encore": [
+      "https://bangumi.tv/subject/175601"
+    ],
+    "Fate/Grand Order -MOONLIGHT/LOSTROOM-": [
+      "https://bangumi.tv/subject/231887"
+    ],
+    "Fate/Grand Order 英霊伝承異聞 ～蘆屋道満・以津真天～": [
+      "https://www.typemoon.com/",
+      "https://bangumi.tv/subject/482690"
+    ],
+    "Fate/Labyrinth": [
+      "https://bangumi.tv/subject/165741"
+    ],
+    "Fate/Prototype": [
+      "https://bangumi.tv/subject/30055"
+    ],
+    "Fate/Requiem": [
+      "https://bangumi.tv/subject/269501"
+    ],
+    "Fate/Samurai Remnant": [
+      "https://www.gamecity.com.tw/fate-sr/",
+      "https://ali213.fhyx.hk/item/8283.html",
+      "https://bangumi.tv/subject/413808"
+    ],
+    "Fate/Zero": [
+      "https://bangumi.tv/subject/10639",
+      "https://bangumi.tv/subject/34389",
+      "https://bangumi.tv/subject/34414"
+    ],
+    "Fate/hollow ataraxia": [
+      "https://bangumi.tv/subject/911",
+      "https://bangumi.tv/subject/389149"
+    ],
+    "Fate/stay night": [
+      "https://bangumi.tv/subject/290",
+      "https://bangumi.tv/subject/935",
+      "https://bangumi.tv/subject/34549"
+    ],
+    "Fate/strange Fake": [
+      "https://bangumi.tv/subject/119673",
+      "https://bangumi.tv/subject/132876",
+      "https://bangumi.tv/subject/443831"
+    ],
+    "Fate/strange fake": [
+      "https://bangumi.tv/subject/5110"
+    ],
+    "Fate/unlimited codes": [
+      "https://bangumi.tv/subject/1668"
+    ],
+    "Fire Emblem Shadows": [
+      "https://shadows.nintendo.com/zh-Hans/index.html",
+      "https://bangumi.tv/subject/588205"
+    ],
+    "GOD EATER レゾなんとか劇場": [
+      "https://www.gcores.com/articles/122425",
+      "https://bangumi.tv/subject/250564"
+    ],
+    "K-On!:Ura-On!": [
+      "https://bangumi.tv/subject/31525"
+    ],
+    "Little Busters!": [
+      "https://bangumi.tv/subject/38040",
+      "https://bangumi.tv/subject/125131"
+    ],
+    "Little Busters! EX": [
+      "https://bangumi.tv/subject/845",
+      "https://bangumi.tv/subject/83737"
+    ],
+    "ONE PIECE episode A": [
+      "https://bangumi.tv/subject/392290"
+    ],
+    "OVERLORD": [
+      "https://bangumi.tv/subject/101929",
+      "https://bangumi.tv/subject/112146",
+      "https://bangumi.tv/subject/136518"
+    ],
+    "OVERLORD 第三季": [
+      "https://bangumi.tv/subject/242170"
+    ],
+    "OVERLORD 第二季": [
+      "https://bangumi.tv/subject/211027"
+    ],
+    "OVERLORD 第四季": [
+      "https://bangumi.tv/subject/335389"
+    ],
+    "Persona - The Rapture": [
+      "https://bangumi.tv/subject/371420"
+    ],
+    "Pokémon HOME": [
+      "https://bangumi.tv/subject/508333"
+    ],
+    "Pokémon Pokopia": [
+      "https://www.pocoapokemon.jp/sc/",
+      "https://bangumi.tv/subject/584742"
+    ],
+    "TIGER×DRAGON SPIN OFF！ 幸福的櫻色龍捲風": [
+      "https://bangumi.tv/subject/1888"
+    ],
+    "ぐだぐだ太閤伝ZIPANG": [
+      "https://web-ace.jp/comptiq/comic/610/322304000092.html",
+      "https://bangumi.tv/subject/464885"
+    ],
+    "アイドルマスター SideM GROWING STARS": [
+      "https://bangumi.tv/subject/337968"
+    ],
+    "アイドルマスター ポップリンクス": [
+      "https://bangumi.tv/subject/325112"
+    ],
+    "アルゴナビス from BanG Dream! AAside": [
+      "https://bangumi.tv/subject/294201"
+    ],
+    "ガンダムバトルオンライン": [
+      "https://bangumi.tv/subject/360048"
+    ],
+    "ガンダムパイロット列伝 蒼穹の勇者達": [
+      "https://bangumi.tv/subject/291959"
+    ],
+    "コードギアス 霧京のアーサー case file:beginning": [
+      "https://www.kadokawa.co.jp/product/322102000075/",
+      "https://bangumi.tv/subject/418485"
+    ],
+    "ソードアート・オンライン (7) マザーズ・ロザリオ": [
+      "https://bangumi.tv/subject/24278"
+    ],
+    "デジモンアドベンチャー アノードテイマー": [
+      "https://bangumi.tv/subject/510501"
+    ],
+    "デジモンエッグズ": [
+      "https://bangumi.tv/subject/711325"
+    ],
+    "ハイキュー!! 繋げ!頂の景色!!": [
+      "https://www.famitsu.com/game/title/30440/page/1",
+      "https://news.gamme.com.tw/713230",
+      "https://bangumi.tv/subject/110966"
+    ],
+    "バルキリー・ハイ・ライト": [
+      "https://moegirl.uk/BanG_Dream!/%E7%99%BB%E5%9C%BA%E4%BA%BA%E7%89%A9"
+    ],
+    "丕緒の鳥": [
+      "https://bangumi.tv/subject/76392"
+    ],
+    "为美好的世界献上祝福！第三季 ーBONUS STAGEー": [
+      "https://bangumi.tv/subject/513089"
+    ],
+    "刀劍神域 Unleash Blading": [
+      "https://bangumi.tv/subject/290105"
+    ],
+    "剧场版 OVERLORD 圣王国篇": [
+      "https://bangumi.tv/subject/335390"
+    ],
+    "咒术回战 怀玉･玉折 / 涩谷事变": [
+      "https://bangumi.tv/subject/369304"
+    ],
+    "哆啦A梦：大雄与奇跡之岛~动物历险记~": [
+      "https://bangumi.tv/subject/24815"
+    ],
+    "哆啦A梦：新・大雄的海底鬼岩城": [
+      "https://bangumi.tv/subject/583519"
+    ],
+    "宝可梦 朱・紫 零之秘宝": [
+      "https://bangumi.tv/subject/470014"
+    ],
+    "小説進撃の巨人LOST GIRLS": [
+      "https://bangumi.tv/subject/117948"
+    ],
+    "所属乐队：バルキリー・ハイ・ライト。依系列剧情定位评定。": [
+      "https://moegirl.uk/BanG_Dream!/%E7%99%BB%E5%9C%BA%E4%BA%BA%E7%89%A9"
+    ],
+    "新・福音战士剧场版：终": [
+      "https://bangumi.tv/subject/29883"
+    ],
+    "機動戦士ガンダム MSV-R 宇宙世紀英雄伝説 虹霓のシン・マツナガ": [
+      "https://web-ace.jp/gundamace/comic/117/321210000211.html",
+      "https://bangumi.tv/subject/291965"
+    ],
+    "機動戦士ガンダム U.C. ENGAGE": [
+      "https://bangumi.tv/subject/357565"
+    ],
+    "機動戦士ガンダム クライマックスU.C. 紡がれし血統": [
+      "https://web-ace.jp/gundamace/comic/GA0003/322507001423.html",
+      "https://bangumi.tv/subject/292002"
+    ],
+    "機動戦士ガンダム シルエットフォーミュラ91": [
+      "https://www.kadokawa.co.jp/product/310047500010/",
+      "https://bangumi.tv/subject/291988"
+    ],
+    "機動戦士ガンダム 光のともだち": [
+      "https://bangumi.tv/subject/702211"
+    ],
+    "機動戦士ガンダム 鉄血のオルフェンズG": [
+      "https://bangumi.tv/subject/271070"
+    ],
+    "機動戦士ガンダムTHE ANTHOLOGY (Vol.1)": [
+      "https://bangumi.tv/subject/360384"
+    ],
+    "虫师 特別篇 蚀日之翳": [
+      "https://bangumi.tv/subject/88473"
+    ],
+    "超能力者 斉木楠雄のサイ難 (0) 麻生周一短編集": [
+      "https://bangumi.tv/subject/49795"
+    ],
+    "鬼滅の刃 外伝": [
+      "https://bangumi.tv/subject/319984"
+    ]
+  }
+}

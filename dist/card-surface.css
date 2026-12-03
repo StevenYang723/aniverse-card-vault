@@ -3,7 +3,7 @@
 [data-grade=SR]{--metal:linear-gradient(120deg,#fff0ae,#d2a047 22%,#f9e29b 44%,#bf872f 69%,#efd690);--edge:#946d33;--bright:#ffecab;--accent:#e3b751;--foil:url(materials/SSR.png)}
 [data-grade=SSR]{--metal:linear-gradient(130deg,#fff0bb,#b37b34 12%,#f6d98d 27%,#cc954f 39%,#fce9b0 55%,#a8753e 74%,#e9c57e);--edge:#936029;--bright:#ffdf94;--accent:#d8a341;--foil:url(materials/SSR.png)}
 [data-grade=UR]{--metal:conic-gradient(from 42deg at var(--px,35%) var(--py,34%),#edc5d9,#b7c6ec,#bde8d5,#f0e7b0,#e8bfda,#a7cfdf,#eedab0,#edc5d9);--edge:#817995;--bright:#fff2d6;--accent:#b99dc9;--foil:url(materials/UR.png)}
-[data-grade=SP]{--metal:conic-gradient(from 90deg at var(--px,35%) var(--py,34%),#dfe9fa,#8f94ab,#ecf2fe,#a7b1cc,#b6a9ce,#eff1fa,#8b90a7,#dfe9fa);--edge:#787990;--bright:#f9faff;--accent:#c2bee9;--foil:url(materials/SP.png)}
+[data-grade=SP]{--metal:linear-gradient(129deg,#85b8d1 0%,#fbfeff 18%,#b9deef 30%,#f7ffff 44%,#8fbad2 58%,#d9f1fb 80%,#faffff);--edge:#4c819e;--bright:#fbfeff;--accent:#81b6d1;--foil:url(materials/SP.png)}
 .card{container-type:inline-size;position:relative;width:clamp(238px,min(32.5dvh,29vw),330px);aspect-ratio:1/1.93;flex:none;display:flex;flex-direction:column;padding:2.85% 2.85% 2.65%;padding:8px;gap:5px;background:var(--foil),var(--metal);border:1px solid var(--edge);border-radius:13px;color:#292329;isolation:isolate;transform-style:preserve-3d;transform:perspective(870px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));will-change:transform;transition:transform .2s ease,box-shadow .25s;box-shadow:inset 1px 2px 1px #fffff1bc,inset -2px -2px 2px #675c6785,1px 2px var(--edge),2px 4px #60586a,0 10px 25px #17122070;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .card.dragging{cursor:grabbing;transition:transform .045s linear,box-shadow .12s;box-shadow:inset 1px 2px 1px #fff9,inset -2px -2px 2px #675c6777,1px 2px var(--edge),2px 5px #60586a,calc(var(--shadow-x,0px) + 2px) 13px 27px #17122077}
 .card:before{content:'';position:absolute;inset:3px;border:1px solid #ffffe6b0;border-radius:9px;pointer-events:none;z-index:3}
@@ -47,7 +47,7 @@
 /* Game layout around the fixed-format card. */
 .card.paper-card{width:min(93%,calc((100dvh - 244px)*.515),322px);min-width:min(202px,90%);margin:4px auto 3px}
 .card.paper-card:before{background:none;opacity:1}.card .picture img{filter:none;object-fit:fill}.card .serial{white-space:nowrap}
-.badge.SP,.mini-tiers .SP{background:linear-gradient(115deg,#d2d8e8,#edeefb 30%,#a9a8c1 59%,#eee5f5);color:#393247}
+.badge.SP,.mini-tiers .SP{background:linear-gradient(123deg,#81b6d1,#fafdff 29%,#b9e2f0 48%,#90bbd1 63%,#e2f9fb 85%,#fff);color:#244965}
 .badge.SR,.mini-tiers .SR{background:linear-gradient(130deg,#fcdf8b,#ddb45b,#fff2b2);color:#60451b}
 .edition-picks{display:flex;gap:5px;align-items:center;flex:none}
 .edition-pick{display:grid;justify-items:center;align-content:center;gap:2px;min-height:44px;padding:3px 5px;border:1px solid #d9d0bf;border-radius:7px;background:#fffaf1}
@@ -68,3 +68,28 @@ dialog:has(.enlarged){width:min(490px,96vw);max-height:96dvh;overflow:auto}
 .enlarged .card.paper-card{width:min(90%,38dvh);min-width:min(205px,88%);margin:0}
 .tilt-help{text-align:center;font-size:12px;color:#756b65}
 @media(prefers-reduced-motion:reduce){.card[data-grade=UR] .sweep{background-position:50% 50%}.card[data-grade=SP] .shard:nth-child(15n){background:#dde1f663}}
+
+/* SP foil. The cut pattern stays fixed in the mount; only its light moves. */
+.card[data-grade=SP]{color:#203f51;background:var(--foil) center/100% 100%,var(--metal);box-shadow:inset 1px 2px 1px #fff,inset -2px -2px 2px #426d86b3,1px 2px #4c819e,2px 4px #4d6877,0 10px 25px #172d4070}
+.card[data-grade=SP] .picture,.card[data-grade=SP] .dossier{border-color:#375f76;box-shadow:0 0 0 1px #f3feff,0 2px 2px #28465b80}
+.card[data-grade=SP] .dossier{background:linear-gradient(100deg,#ebf8fc7d,#f5fbfded 16%,#f7fcfef5 57%,#eef8fbe6 82%,#dbedf67a),var(--foil) center/100% 100%}
+.card[data-grade=SP] .dossier:before{background:linear-gradient(143deg,#fff 3%,transparent 18%,transparent 84%,#d6c7ef 99%);opacity:.36}
+.card[data-grade=SP] .badge,.card[data-grade=SP] .talent b{color:#244965;border-color:#7aa1b8;background:var(--metal)}
+.card[data-grade=SP] .score{color:#376783}.card[data-grade=SP] .meta,.card[data-grade=SP] :is(.profile,.lore,.talent) small{color:#4e6674}
+.card[data-grade=SP] .profile,.card[data-grade=SP] .profile>div+div{border-color:#a7c0ce}
+.card[data-grade=SP] .rule{background:linear-gradient(90deg,#638fa7 46%,#bed4dc 46%)}.card[data-grade=SP] .rule:after{background:#effdff}
+.card[data-grade=SP] .radar text{fill:#4e6878}.card[data-grade=SP] .radar .val{fill:#2f4d60}
+.card[data-grade=SP] .radar polygon{stroke:#8eaab9}.card[data-grade=SP] .radar path{stroke:#a5bcc8}.card[data-grade=SP] .radar polygon[stroke-width="1.3"]{fill:#7eacc946;stroke:#4a7893}.card[data-grade=SP] .radar circle{fill:#497a98;stroke:white}
+.card[data-grade=SP] .seal{transform:rotate(-9deg);border-color:#759eb6;background:var(--foil) center/cover}
+.card[data-grade=SP] .inlay,.card[data-grade=SP].tilted .inlay{border:1px solid #f1fdff;box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 #4c819e}
+.card[data-grade=SP] .shard-layer{mask-image:linear-gradient(104deg,#000 1%,#0008 10%,#0001 24%,#0001 77%,#000a 91%,#000 99%)}
+.card[data-grade=SP] .shard,.card[data-grade=SP].tilted .shard{mix-blend-mode:screen;background:linear-gradient(var(--facet-angle),#e2faff00 6%,#ccefff9e 54%,#fff 100%);opacity:var(--facet-light,.15)}
+.card[data-grade=SP] .shard.sparked{animation:cut-flare .95s ease-out}
+@keyframes cut-flare{0%{opacity:.15}28%{opacity:.96}100%{opacity:var(--facet-light,.15)}}
+.card[data-grade=SP] .engraved,.card[data-grade=SP].tilted .engraved{opacity:.35;background:var(--foil) center/100% 100%;mask-image:linear-gradient(105deg,black,transparent 14%,transparent 84%,black);mix-blend-mode:screen}
+.card[data-grade=SP] .gloss{background:radial-gradient(ellipse at var(--px) var(--py),#fcffffa6,#e4faff33 22%,transparent 60%);mix-blend-mode:screen}
+.card[data-grade=SP].tilted .oil{opacity:.38;mix-blend-mode:screen;background:linear-gradient(122deg,transparent 39%,#a1f2f24d 42%,#f3ffffa6 43%,#d7bfee6b 44%,transparent 47%) var(--scan) 0/235% 100%;mask-image:linear-gradient(104deg,black,transparent 27%,transparent 68%,black)}
+.card[data-grade=SP].tilted .sweep{opacity:.57;mix-blend-mode:screen;background:linear-gradient(123deg,transparent 35%,#c9efff26 42%,#ffffff91 47%,#e7f7ff2e 50%,transparent 57%) var(--scan) 50%/240% 100%}
+.resultview[data-finish=SP]{background:radial-gradient(ellipse at 47% 37%,#4b7082,#293e50 66%,#1e3042);color:#e2f3fb}
+.resultview[data-finish=SP] .resulttop,.resultview[data-finish=SP] .shareline.secondary button{color:#e2f3fb}
+@media(prefers-reduced-motion:reduce){.card[data-grade=SP] .twinkle,.card[data-grade=SP] .shard.sparked{animation:none}.card[data-grade=SP] .shard:nth-child(15n){background:#c7e8f280}}

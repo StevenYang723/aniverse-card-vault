@@ -216,6 +216,8 @@ def build(args):
         if members:audit[w]={'archive_role_ids':len(eligible),'cards':len(members),'title_credits':len({s for i in eligible for s in refs[i] if subjects[s][0]==w})}
     write_json(TOOLS/'coverage.json',{'snapshot':'Bangumi Archive '+args.snapshot,'franchises':audit,'cards':len(rows),'pokedex_species':dex,'source_subjects_with_roles':len({s for cid in covered for s in refs[cid]}),'archive_ids_represented':len(covered)},True)
     write_json(TOOLS/'character-appearance.json',art)
+    from localize_catalog import localize
+    localize(rows, DIST)
     (DIST/'catalog.js').write_text('const roster = '+json.dumps(rows,ensure_ascii=False,separators=(',',':'))+';\n')
     print('Built',len(rows),'unique cards across',len(audit),'series.',len(covered),'archive IDs represented.',sum(len(c.get('legacyIds',[])) for c in rows),'legacy redirects.')
 def merge_bands(rows,art):
